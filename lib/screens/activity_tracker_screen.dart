@@ -6,6 +6,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import '../theme/huge_icons.dart';
+import '../widgets/flame_sparks_background.dart';
 import 'profile_view.dart';
 import 'invite_modal_sheet.dart';
 import 'event_routine_screen.dart';
@@ -199,35 +200,48 @@ class _ActivityTrackerScreenState extends State<ActivityTrackerScreen> {
         width: double.infinity,
         height: double.infinity,
         decoration: const BoxDecoration(gradient: AppColors.redToBlackGradient),
-        child: SafeArea(
-          child: Column(
-            children: [
-              // Top Navigation Bar
-              _buildTopBar(),
-
-              const SizedBox(height: 6),
-
-              // Maximized Main Activity Card (Expanded to increase vertical height)
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                  child: _buildMainActivityCard(),
-                ),
+        child: Stack(
+          children: [
+            // Ambient Flame Sparks Animation in background
+            const Positioned.fill(
+              child: FlameSparksCanvas(
+                sparkCount: 30,
+                opacity: 0.70,
+                showHeatGlow: true,
               ),
+            ),
 
-              const SizedBox(height: 12),
+            SafeArea(
+              child: Column(
+                children: [
+                  // Top Navigation Bar
+                  _buildTopBar(),
 
-              // User Badge Pill: "K kannapi"
-              _buildUserPill(),
+                  const SizedBox(height: 6),
 
-              const SizedBox(height: 16),
+                  // Maximized Main Activity Card (Expanded to increase vertical height)
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                      child: _buildMainActivityCard(),
+                    ),
+                  ),
 
-              // Bottom Action Controls [Calendar] [+ #FF0050] [Camera]
-              _buildBottomControls(),
+                  const SizedBox(height: 12),
 
-              const SizedBox(height: 10),
-            ],
-          ),
+                  // User Badge Pill: "K kannapi"
+                  _buildUserPill(),
+
+                  const SizedBox(height: 16),
+
+                  // Bottom Action Controls [Calendar] [+ #FF0050] [Camera]
+                  _buildBottomControls(),
+
+                  const SizedBox(height: 10),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

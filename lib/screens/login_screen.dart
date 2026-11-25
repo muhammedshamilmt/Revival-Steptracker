@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../theme/app_typography.dart';
+import '../widgets/flame_sparks_background.dart';
 import 'user_onboarding_flow_screen.dart';
 
 /// Redesigned Login Screen:
@@ -91,7 +92,16 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ),
 
-          // 3. Unified Content Flow on the Gradient (Squircle + Headline -> Buttons on bottom black)
+          // 3. Ambient Flame Sparks Floating from Bottom Black Section
+          const Positioned.fill(
+            child: FlameSparksCanvas(
+              sparkCount: 30,
+              opacity: 0.85,
+              showHeatGlow: true,
+            ),
+          ),
+
+          // 4. Unified Content Flow on the Gradient (Squircle + Headline -> Buttons on bottom black)
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24.0),

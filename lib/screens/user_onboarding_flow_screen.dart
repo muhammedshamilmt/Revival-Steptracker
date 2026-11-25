@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../theme/app_typography.dart';
 import '../widgets/bold_rounded_icons.dart';
+import '../widgets/flame_sparks_background.dart';
 import 'activity_tracker_screen.dart';
 
 class HeardOption {
@@ -207,6 +208,15 @@ class _UserOnboardingFlowScreenState extends State<UserOnboardingFlowScreen> {
                     ],
                   ),
                 ),
+              ),
+            ),
+
+            // Ambient Flame Sparks Animation in background
+            const Positioned.fill(
+              child: FlameSparksCanvas(
+                sparkCount: 24,
+                opacity: 0.60,
+                showHeatGlow: true,
               ),
             ),
 

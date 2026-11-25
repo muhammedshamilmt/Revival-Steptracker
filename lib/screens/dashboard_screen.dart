@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../theme/app_typography.dart';
 import '../widgets/bold_rounded_icons.dart';
+import '../widgets/flame_sparks_background.dart';
 
 /// DashboardScreen with Overview & Streak tabs, precisely matching the user's
 /// uploaded reference images:
@@ -174,56 +175,69 @@ class _DashboardScreenState extends State<DashboardScreen>
             stops: [0.0, 0.25, 0.55, 1.0],
           ),
         ),
-        child: SafeArea(
-          bottom: false,
-          child: Column(
-            children: [
-              const SizedBox(height: 8),
+        child: Stack(
+          children: [
+            // Ambient Flame Sparks Animation in background
+            const Positioned.fill(
+              child: FlameSparksCanvas(
+                sparkCount: 30,
+                opacity: 0.70,
+                showHeatGlow: true,
+              ),
+            ),
 
-              // Single Row containing Close Button on left & [ Overview | Streak ] Tabs in center
-              _buildTopHeaderWithTabs(),
+            SafeArea(
+              bottom: false,
+              child: Column(
+                children: [
+                  const SizedBox(height: 8),
 
-              const SizedBox(height: 14),
+                  // Single Row containing Close Button on left & [ Overview | Streak ] Tabs in center
+                  _buildTopHeaderWithTabs(),
 
-              // Tab View Content with Bottom Black Gradient
-              Expanded(
-                child: Stack(
-                  children: [
-                    FadeTransition(
-                      opacity: _fadeAnimation,
-                      child: _selectedTopTab == 0
-                          ? _buildOverviewTab()
-                          : _buildStreakTab(),
-                    ),
+                  const SizedBox(height: 14),
 
-                    // Smooth black gradient fade at the bottom of the screen
-                    Positioned(
-                      bottom: 0,
-                      left: 0,
-                      right: 0,
-                      height: 56,
-                      child: IgnorePointer(
-                        child: Container(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.transparent,
-                                Colors.black.withValues(alpha: 0.7),
-                                Colors.black,
-                              ],
-                              stops: const [0.0, 0.55, 1.0],
+                  // Tab View Content with Bottom Black Gradient
+                  Expanded(
+                    child: Stack(
+                      children: [
+                        FadeTransition(
+                          opacity: _fadeAnimation,
+                          child: _selectedTopTab == 0
+                              ? _buildOverviewTab()
+                              : _buildStreakTab(),
+                        ),
+
+                        // Smooth black gradient fade at the bottom of the screen
+                        Positioned(
+                          bottom: 0,
+                          left: 0,
+                          right: 0,
+                          height: 56,
+                          child: IgnorePointer(
+                            child: Container(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    Colors.transparent,
+                                    Colors.black.withValues(alpha: 0.7),
+                                    Colors.black,
+                                  ],
+                                  stops: const [0.0, 0.55, 1.0],
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                      ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

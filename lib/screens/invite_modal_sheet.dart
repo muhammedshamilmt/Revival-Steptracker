@@ -289,36 +289,43 @@ class _InviteFriendsModalSheetState extends State<InviteFriendsModalSheet>
                                   WidgetSpan(
                                     alignment: PlaceholderAlignment.middle,
                                     child: Padding(
-                                      padding: const EdgeInsets.only(right: 1.0),
-                                      child: Image.asset(
-                                        'assets/images/emoji/bell.png',
-                                        width: 26,
+                                      padding: const EdgeInsets.only(right: 3.0),
+                                      child: SizedBox(
+                                        width: 73,
                                         height: 26,
-                                        fit: BoxFit.contain,
-                                      ),
-                                    ),
-                                  ),
-                                  WidgetSpan(
-                                    alignment: PlaceholderAlignment.middle,
-                                    child: Padding(
-                                      padding: const EdgeInsets.only(right: 2.0),
-                                      child: Image.asset(
-                                        'assets/images/emoji/locaiton.png',
-                                        width: 26,
-                                        height: 26,
-                                        fit: BoxFit.contain,
-                                      ),
-                                    ),
-                                  ),
-                                  WidgetSpan(
-                                    alignment: PlaceholderAlignment.middle,
-                                    child: Padding(
-                                      padding: const EdgeInsets.only(right: 2.5),
-                                      child: Image.asset(
-                                        'assets/images/cards/coffee.png',
-                                        width: 26,
-                                        height: 26,
-                                        fit: BoxFit.contain,
+                                        child: Stack(
+                                          clipBehavior: Clip.none,
+                                          alignment: Alignment.centerLeft,
+                                          children: [
+                                            Positioned(
+                                              left: 0,
+                                              child: Image.asset(
+                                                'assets/images/emoji/bell.png',
+                                                width: 26,
+                                                height: 26,
+                                                fit: BoxFit.contain,
+                                              ),
+                                            ),
+                                            Positioned(
+                                              left: 23.5,
+                                              child: Image.asset(
+                                                'assets/images/emoji/locaiton.png',
+                                                width: 26,
+                                                height: 26,
+                                                fit: BoxFit.contain,
+                                              ),
+                                            ),
+                                            Positioned(
+                                              left: 47.5,
+                                              child: Image.asset(
+                                                'assets/images/cards/coffee.png',
+                                                width: 26,
+                                                height: 26,
+                                                fit: BoxFit.contain,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ),

@@ -527,42 +527,56 @@ class _EventRoutineScreenState extends State<EventRoutineScreen> {
     );
   }
 
-  /// Pinned Top Frosted Glass Header:
-  /// Close button 'X' + Centered Month names row with auto-drag magnetic snapping
-  /// High opacity white header shielding cards underneath, dissolving smoothly into opacity 0
+  /// Pinned Top Solid & Frosted Header:
+  /// 100% Solid white background behind SafeArea and Month bar to cleanly shield cards underneath,
+  /// smoothly dissolving into transparent beneath the month names row.
   Widget _buildPinnedTopHeader(double screenWidth) {
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Colors.white,
-            Colors.white,
-            Color.fromARGB(250, 255, 255, 255),
-            Color.fromARGB(220, 255, 255, 255),
-            Color.fromARGB(150, 255, 255, 255),
-            Color.fromARGB(0, 255, 255, 255),
-          ],
-          stops: [0.0, 0.52, 0.72, 0.86, 0.94, 1.0],
-        ),
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: SizedBox(
-          height: 56,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              // Centered Horizontal Month Names Row spanning full screen with Auto-Drag Magnetic Snapping
-              _buildMonthNamesHeader(screenWidth),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Solid White Section: Completely blocks scrolling cards from clashing with status bar & month header
+        Container(
+          color: Colors.white,
+          child: SafeArea(
+            bottom: false,
+            child: SizedBox(
+              height: 56,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  // Centered Horizontal Month Names Row spanning full screen with Auto-Drag Magnetic Snapping
+                  _buildMonthNamesHeader(screenWidth),
 
-              // Left Frosted Close Button ('X')
-              Positioned(left: 18, child: _buildCloseButton()),
-            ],
+                  // Left Frosted Close Button ('X')
+                  Positioned(left: 18, child: _buildCloseButton()),
+                ],
+              ),
+            ),
           ),
         ),
-      ),
+
+        // Smooth Dissolve Gradient directly below the month header
+        IgnorePointer(
+          child: Container(
+            height: 38,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.white,
+                  Color.fromARGB(230, 255, 255, 255),
+                  Color.fromARGB(150, 255, 255, 255),
+                  Color.fromARGB(60, 255, 255, 255),
+                  Color.fromARGB(0, 255, 255, 255),
+                ],
+                stops: [0.0, 0.30, 0.60, 0.85, 1.0],
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -726,20 +740,20 @@ class _EventRoutineScreenState extends State<EventRoutineScreen> {
       child: ClipRRect(
         borderRadius: const BorderRadius.vertical(bottom: Radius.circular(48)),
         child: Container(
-          height: 56,
+          height: 72,
           decoration: const BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
                 Color.fromARGB(0, 255, 255, 255),
-                Color.fromARGB(75, 255, 255, 255),
-                Color.fromARGB(180, 255, 255, 255),
-                Color.fromARGB(245, 255, 255, 255),
-                Colors.white,
+                Color.fromARGB(70, 255, 255, 255),
+                Color.fromARGB(160, 255, 255, 255),
+                Color.fromARGB(235, 255, 255, 255),
+                Color.fromARGB(250, 255, 255, 255),
                 Colors.white,
               ],
-              stops: [0.0, 0.25, 0.55, 0.80, 0.94, 1.0],
+              stops: [0.0, 0.22, 0.48, 0.72, 0.88, 1.0],
             ),
           ),
         ),
