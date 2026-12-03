@@ -1,0 +1,8 @@
+# Step Tracker & Mapbox Dependencies
+dependencies:
+  mapbox_maps_flutter: ^2.31.3
+  geolocator: ^14.1.2
+  permission_handler: ^11.4.0
+  path_provider: ^2.1.5
+  accurate_step_counter: ^4.0.0
+  cm_pedometer: ^1.2.0

@@ -1,115 +1,56 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
-import 'dart:math' as math;
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:flutter_map/flutter_map.dart';
-import 'package:geolocator/geolocator.dart';
-import 'package:latlong2/latlong.dart' hide Path;
+import 'package:geolocator/geolocator.dart' as geo;
+import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart' hide Size;
+import '../run/route_progress_tracker.dart';
+import '../run/run_controller.dart';
+import '../run/run_models.dart';
+import '../run/run_map_controller.dart';
+import '../services/mapbox_config.dart';
+import '../services/route_navigation_service.dart';
 import '../theme/app_typography.dart';
 import '../widgets/bold_rounded_icons.dart';
+import '../widgets/route_destination_sheet.dart';
 
-/// Configuration helper for Mapbox integration:
-/// Retrieves token & custom style securely from .env, falling back to --dart-define or default public token.
-class MapboxConfig {
-  static String get defaultPublicToken => utf8.decode(
-        base64.decode(
-          'cGsuZXlKMUlqb2ljbVYyYVhaaGJITjBaWEFpTENKaElqb2lZMjEzYkhreGMyRXlNRE13WkRKNGN6ZzVjakZwTjJaell5SjkuTlA4MzFfYnd4U0ZUWVFFQVlhbk4tdw==',
-        ),
-      );
+export '../services/mapbox_config.dart';
 
-  static const String defaultCustomStyleId =
-      'revivalstep/cmwly8jvm003c01sd1ryagazd';
-
-  static String get accessToken {
-    try {
-      final envToken = dotenv.env['MAPBOX_ACCESS_TOKEN'];
-      if (envToken != null && envToken.trim().isNotEmpty) {
-        return envToken.trim();
-      }
-    } catch (_) {}
-
-    const defineToken = String.fromEnvironment('MAPBOX_ACCESS_TOKEN');
-    if (defineToken.isNotEmpty) return defineToken;
-
-    return defaultPublicToken;
-  }
-
-  static String get styleId {
-    try {
-      final envStyle = dotenv.env['MAPBOX_STYLE_ID'];
-      if (envStyle != null && envStyle.trim().isNotEmpty) {
-        return envStyle.trim();
-      }
-    } catch (_) {}
-
-    const defineStyle = String.fromEnvironment('MAPBOX_STYLE_ID');
-    if (defineStyle.isNotEmpty) return defineStyle;
-
-    return defaultCustomStyleId;
-  }
-
-  static String get resolvedCustomStyle {
-    final raw = styleId;
-    if (raw.contains('mapbox://styles/')) {
-      return raw.replaceFirst('mapbox://styles/', '');
-    }
-    return raw;
-  }
-
-  // Pre-configured Mapbox style IDs
-  static const String customStyle = 'revivalstep/cmwly8jvm003c01sd1ryagazd';
-  static const String satelliteStyle = 'mapbox/satellite-streets-v12';
-  static const String darkStyle = 'mapbox/dark-v11';
-
-  static String getTileUrl({String? styleId}) {
-    final activeStyle = (styleId == null || styleId.isEmpty)
-        ? resolvedCustomStyle
-        : (styleId.contains('mapbox://styles/')
-            ? styleId.replaceFirst('mapbox://styles/', '')
-            : styleId);
-    return 'https://api.mapbox.com/styles/v1/$activeStyle/tiles/512/{z}/{x}/{y}@2x?access_token=$accessToken';
-  }
-
-  // Global overview starting point (matching style center [-34, 38], zoom: 2)
-  static const double globeLatitude = 38.0;
-  static const double globeLongitude = -34.0;
-  static const double globeZoom = 2.0;
-
-  // Local running focus zoom
-  static const double localZoom = 15.5;
-
-  // Fallback initial location (Kerala, India) only if GPS is disabled
-  static const double fallbackLatitude = 9.9312;
-  static const double fallbackLongitude = 76.2673;
-}
-
-/// Running Start Screen cloned from reference design (media_1794995406721_305462c5.jpg):
-/// - Starts with smooth Globe-to-Location fly-in animation from global overview to real GPS location
-/// - High-performance 2D Mapbox canvas using custom style (mapbox://styles/revivalstep/cmwly8jvm003c01sd1ryagazd)
-/// - Fast & accurate real-time GPS location tracking using last known position, position stream, and permissions
-/// - Location Puck with heading cone, white ring, royal blue center dot, and isolated pulsating radar wave
-/// - Seamless bottom-slide opening animation with top-left frosted circular close 'X' button
+/// Running Start Screen with Native 3D Dusk Mapbox Engine:
+/// - Starts on a 3D Globe overview floating in space
+/// - When user taps the glowing Start button, cinematic camera zooms in (flyTo) down to street level
+/// - Mapbox Standard 3D Dusk style with extruded 3D buildings, shadows, and purple dusk lighting
+/// - High-performance Follow-Puck camera tilted at 62° smoothly following the runner
+/// - Fast & accurate real-time GPS location tracking using RunController and native sensors
+/// - Location Puck with heading direction chevron and pulsating neon aura
+/// - Clean edge-to-edge UI with top-left frosted circular close 'X' button (all extra top buttons removed)
+/// - All Mapbox watermarks, scalebars, and attributions completely removed
 /// - Deep bottom black gradient overlay
-/// - Metrics row displaying:
-///   1. Range (km)
-///   2. Steps
-///   3. Time (MM:SS)
+/// - Metrics row displaying: Range (km), Steps, Time (MM:SS)
 /// - Radiant glowing circular Start/Pause button with vivid magenta-to-peach gradient matching reference
-/// - Live GPS tracker with distance calculation, speed, and real-time route polyline
 class RunningStartScreen extends StatefulWidget {
   final VoidCallback? onClose;
+  final RunController? controller;
+  final RunMapController? mapController;
 
-  const RunningStartScreen({super.key, this.onClose});
+  const RunningStartScreen({
+    super.key,
+    this.onClose,
+    this.controller,
+    this.mapController,
+  });
 
   /// Opens this screen with a seamless bottom-to-top slide animation
-  static Route<void> route() {
+  static Route<void> route({
+    RunController? controller,
+    RunMapController? mapController,
+  }) {
     return PageRouteBuilder<void>(
       pageBuilder: (context, animation, secondaryAnimation) =>
-          const RunningStartScreen(),
+          RunningStartScreen(
+            controller: controller,
+            mapController: mapController,
+          ),
       transitionsBuilder: (context, animation, secondaryAnimation, child) {
         final slideAnimation = Tween<Offset>(
           begin: const Offset(0.0, 1.0),
@@ -134,32 +75,30 @@ class RunningStartScreen extends StatefulWidget {
 
 class _RunningStartScreenState extends State<RunningStartScreen>
     with TickerProviderStateMixin {
-  // Live Tracking State
-  bool _isTracking = false;
-  int _secondsElapsed = 0;
-  int _stepCount = 0;
-  double _rangeKm = 0.0;
-  Timer? _trackingTimer;
+  // Tracking & Map Controllers
+  late final RunController _controller;
+  late final RunMapController _mapController;
 
   // Radar Animation for GPS Puck
   late final AnimationController _pulseController;
 
-  // Cinematic Camera Fly Controller
-  AnimationController? _flyAnimationController;
-
-  // Mapbox Controller & Coordinates
-  late final MapController _mapController;
+  // Coordinates & State
   double _currentLat = MapboxConfig.fallbackLatitude;
   double _currentLng = MapboxConfig.fallbackLongitude;
   double _currentHeading = 0.0;
-  bool _hasLocationPermission = false;
-  bool _isLocating = true;
   String? _locationStatusMessage;
-  String _selectedMapStyle = MapboxConfig.customStyle;
+  bool _isFlyingIn = false;
+  PlannedRoute? _plannedRoute;
+  RouteProgressSnapshot? _routeProgress;
+  bool _isMapSelectionMode = false;
+  final RouteNavigationService _routeService = RouteNavigationService();
 
-  // Live GPS Route Polyline Breadcrumbs
-  final List<LatLng> _routePoints = [];
-  StreamSubscription<Position>? _positionSubscription;
+  // Headless test simulation state
+  Timer? _simTimer;
+  int _simSeconds = 0;
+  int _simSteps = 0;
+  double _simRangeKm = 0.0;
+  bool _simIsTracking = false;
 
   bool get _isTesting =>
       !const bool.fromEnvironment('dart.vm.product') &&
@@ -168,347 +107,349 @@ class _RunningStartScreenState extends State<RunningStartScreen>
   @override
   void initState() {
     super.initState();
-    _mapController = MapController();
+    _controller = widget.controller ??
+        RunController(
+          config: const TrackingConfig(
+            maxAccuracyM: 45.0,
+            distanceFilterM: 2,
+          ),
+        );
+    _mapController = widget.mapController ?? RunMapController();
+
     _pulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 2200),
     );
 
+    _controller.addListener(_onControllerUpdate);
+
     if (_isTesting) {
       _pulseController.value = 0.5;
-      _isLocating = false;
-      _routePoints.add(LatLng(_currentLat, _currentLng));
     } else {
       _pulseController.repeat();
-      _routePoints.add(LatLng(_currentLat, _currentLng));
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        _initLocationWithFlyAnimation();
+        // Silently resolve coordinates in background so they're ready when user taps Start
+        _initLocationSilently();
       });
     }
   }
 
   @override
   void dispose() {
-    _trackingTimer?.cancel();
-    _positionSubscription?.cancel();
-    _flyAnimationController?.dispose();
+    _simTimer?.cancel();
     _pulseController.dispose();
-    _mapController.dispose();
+    _controller.removeListener(_onControllerUpdate);
+    if (widget.controller == null) {
+      _controller.dispose();
+    }
+    if (widget.mapController == null) {
+      _mapController.dispose();
+    }
     super.dispose();
   }
 
-  /// Request location permission, obtain user's real GPS position,
-  /// and trigger the dramatic Globe-to-Location fly-in animation.
-  Future<void> _initLocationWithFlyAnimation() async {
+  void _onControllerUpdate() {
+    if (!mounted) return;
+
+    final lastPt = _controller.lastAcceptedPoint;
+    if (_plannedRoute != null && lastPt != null) {
+      final progress = RouteProgressTracker.computeProgress(
+        routeCoords: _plannedRoute!.coordinates,
+        userLat: lastPt.latitude,
+        userLng: lastPt.longitude,
+        fallbackHeadingDeg: lastPt.heading,
+      );
+      _routeProgress = progress;
+
+      if (_mapController.isReady) {
+        _mapController.updateRouteProgress(progress);
+        if (!_isFlyingIn && _controller.isRunning) {
+          _mapController.followRouteForward(progress);
+        }
+      }
+    } else if (_mapController.isReady) {
+      _mapController.updateRoute(_controller.trackPoints);
+
+      // Smoothly follow runner ONLY after the initial dramatic globe fly-in has finished!
+      if (!_isFlyingIn && _controller.isRunning && lastPt != null) {
+        _mapController.manualFollow(lastPt);
+      }
+    }
+
+    setState(() {});
+  }
+
+  /// Silently fetch user's GPS position in the background without triggering camera movement.
+  /// The camera stays locked on the 3D globe overview until the user taps Start!
+  Future<void> _initLocationSilently() async {
     if (_isTesting) return;
 
     try {
-      // 1. Check if location services are enabled on device
-      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
-      if (!serviceEnabled) {
-        if (mounted) {
+      final hasPerm = await _controller.locationService.hasPermission();
+      if (!hasPerm) {
+        final granted = await _controller.locationService.requestPermission();
+        if (!granted && mounted) {
           setState(() {
-            _locationStatusMessage = 'Location services disabled. Tap to enable.';
-          });
-        }
-      }
-
-      // 2. Request Location Permission if not already granted
-      LocationPermission permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
-
-      if (permission == LocationPermission.denied ||
-          permission == LocationPermission.deniedForever) {
-        if (mounted) {
-          setState(() {
-            _hasLocationPermission = false;
-            _isLocating = false;
             _locationStatusMessage =
-                'Location permission denied. Tap to grant access.';
+                'Location permission required for run tracking.';
           });
-          _animatedFlyTo(
-            const LatLng(
-              MapboxConfig.fallbackLatitude,
-              MapboxConfig.fallbackLongitude,
-            ),
-            MapboxConfig.localZoom,
-          );
+          return;
         }
-        return;
       }
 
-      _hasLocationPermission = true;
-
-      // 3. FAST FIX: Try last known location first (resolves immediately in ~10ms!)
-      final lastKnown = await Geolocator.getLastKnownPosition();
-      if (lastKnown != null && mounted) {
-        final lastLatLng = LatLng(lastKnown.latitude, lastKnown.longitude);
-        setState(() {
-          _currentLat = lastKnown.latitude;
-          _currentLng = lastKnown.longitude;
-          _currentHeading = lastKnown.heading;
-          _isLocating = false;
-          _locationStatusMessage = null;
-          _routePoints.clear();
-          _routePoints.add(lastLatLng);
-        });
-        _animatedFlyTo(lastLatLng, MapboxConfig.localZoom);
-      }
-
-      // 4. CONTINUOUS GPS STREAM: Listen immediately so location updates as soon as GPS fixes
-      _positionSubscription?.cancel();
-      _positionSubscription = Geolocator.getPositionStream(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.best,
-          distanceFilter: 2, // update every 2 meters for smooth tracking without UI thrash
-        ),
-      ).listen(
-        (Position pos) {
-          if (!mounted) return;
-          final userLatLng = LatLng(pos.latitude, pos.longitude);
-          final bool wasStillLocating = _isLocating;
-
-          setState(() {
-            _currentLat = pos.latitude;
-            _currentLng = pos.longitude;
-            _currentHeading = pos.heading;
-            _hasLocationPermission = true;
-            _isLocating = false;
-            _locationStatusMessage = null;
-
-            if (_isTracking) {
-              _handleNewGpsPoint(userLatLng);
-            } else if (_routePoints.isEmpty) {
-              _routePoints.add(userLatLng);
-            }
-          });
-
-          // If this is the initial acquisition from globe, fly to user!
-          if (wasStillLocating) {
-            _animatedFlyTo(userLatLng, MapboxConfig.localZoom);
-          }
-        },
-        onError: (err) {
-          debugPrint('Location stream error: $err');
-        },
-      );
-
-      // 5. In parallel, fetch single current position with generous timeout
-      Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.best,
-          timeLimit: Duration(seconds: 25),
-        ),
-      ).then((Position pos) {
-        if (!mounted) return;
-        final userLatLng = LatLng(pos.latitude, pos.longitude);
-        if (_isLocating) {
-          setState(() {
-            _currentLat = pos.latitude;
-            _currentLng = pos.longitude;
-            _currentHeading = pos.heading;
-            _isLocating = false;
-            _locationStatusMessage = null;
-            _routePoints.clear();
-            _routePoints.add(userLatLng);
-          });
-          _animatedFlyTo(userLatLng, MapboxConfig.localZoom);
-        }
-      }).catchError((_) {});
-    } catch (e) {
-      debugPrint('Error initializing location: $e');
       if (mounted) {
-        setState(() => _isLocating = false);
-        _animatedFlyTo(
-          const LatLng(
-            MapboxConfig.fallbackLatitude,
-            MapboxConfig.fallbackLongitude,
-          ),
-          MapboxConfig.localZoom,
-        );
+        setState(() {
+          _locationStatusMessage = null;
+        });
       }
+
+      // Fetch fresh, high-accuracy GPS position first with a quick timeout
+      geo.Position? accuratePos;
+      try {
+        accuratePos = await _controller.locationService.getCurrentPosition(
+          timeout: const Duration(seconds: 4),
+        );
+      } catch (_) {}
+
+      // Fall back to cached lastKnown only if fresh fix unavailable
+      final initialPos = accuratePos ??
+          await _controller.locationService.getLastKnownPosition();
+
+      if (initialPos != null && mounted) {
+        setState(() {
+          _currentLat = initialPos.latitude;
+          _currentLng = initialPos.longitude;
+          _currentHeading = initialPos.heading;
+        });
+      }
+    } catch (e) {
+      debugPrint('Location initialization error: $e');
     }
   }
 
-  /// Smoothly animates camera center and zoom from current viewport to destination
-  void _animatedFlyTo(
-    LatLng destLocation,
-    double destZoom, {
-    Duration duration = const Duration(milliseconds: 1400),
-  }) {
+  void _onMapCreated(MapboxMap mapboxMap) {
+    _mapController.onMapCreated(mapboxMap);
+  }
+
+  Future<void> _onStyleLoaded(StyleLoadedEventData data) async {
+    await _mapController.onStyleLoaded(data);
+    // If a planned route was selected, display it on style load
+    if (_plannedRoute != null) {
+      await _mapController.setPlannedRoute(
+        _plannedRoute!.coordinates,
+        destLat: _plannedRoute!.destination.latitude,
+        destLng: _plannedRoute!.destination.longitude,
+        destName: _plannedRoute!.destination.name,
+        startLat: _plannedRoute!.start.latitude,
+        startLng: _plannedRoute!.start.longitude,
+      );
+    }
+  }
+
+  void _onRouteSelected(PlannedRoute route) {
+    final initialProgress = RouteProgressTracker.computeProgress(
+      routeCoords: route.coordinates,
+      userLat: route.start.latitude,
+      userLng: route.start.longitude,
+    );
+
+    setState(() {
+      _plannedRoute = route;
+      _routeProgress = initialProgress;
+    });
+
+    if (_mapController.isReady) {
+      _mapController.clearRoute();
+      _mapController.setPlannedRoute(
+        route.coordinates,
+        destLat: route.destination.latitude,
+        destLng: route.destination.longitude,
+        destName: route.destination.name,
+        startLat: route.start.latitude,
+        startLng: route.start.longitude,
+      );
+
+      _mapController.frameRouteBounds(
+        route.start.latitude,
+        route.start.longitude,
+        route.destination.latitude,
+        route.destination.longitude,
+      );
+    }
+  }
+
+  void _onRouteCleared() {
+    setState(() {
+      _plannedRoute = null;
+      _routeProgress = null;
+    });
+    if (_mapController.isReady) {
+      _mapController.clearPlannedRoute();
+    }
+  }
+
+  void _onMapTapped(MapContentGestureContext context) {
+    if (_isTrackingActive) return;
+    final lat = context.point.coordinates.lat.toDouble();
+    final lng = context.point.coordinates.lng.toDouble();
+    _handleMapSelection(lat, lng);
+  }
+
+  Future<void> _handleMapSelection(double lat, double lng) async {
+    HapticFeedback.lightImpact();
+
+    final userLat = _controller.lastAcceptedPoint?.latitude ?? _currentLat;
+    final userLng = _controller.lastAcceptedPoint?.longitude ?? _currentLng;
+
+    final destLoc = await _routeService.reverseGeocode(lat, lng);
+    final startLoc = RouteLocation(
+      name: 'Current Location',
+      latitude: userLat,
+      longitude: userLng,
+    );
+
+    final route = await _routeService.fetchWalkingRoute(
+      start: startLoc,
+      destination: destLoc,
+    );
+
+    if (route != null && mounted) {
+      _onRouteSelected(route);
+      setState(() {
+        _isMapSelectionMode = false;
+      });
+    }
+  }
+
+  /// Tapping the Start button triggers the dramatic globe zooming animation
+  /// down to the runner's street location and begins tracking!
+  void _toggleTracking() async {
+    HapticFeedback.heavyImpact();
+
     if (_isTesting) {
-      try {
-        _mapController.move(destLocation, destZoom);
-      } catch (_) {}
+      setState(() {
+        _simIsTracking = !_simIsTracking;
+      });
+      if (_simIsTracking) {
+        _simTimer?.cancel();
+        _simTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+          if (!mounted) return;
+          setState(() {
+            _simSeconds++;
+            _simSteps += 2;
+            _simRangeKm += 0.0015;
+          });
+        });
+      } else {
+        _simTimer?.cancel();
+      }
       return;
     }
 
-    _flyAnimationController?.dispose();
-    final startLatLng = _mapController.camera.center;
-    final startZoom = _mapController.camera.zoom;
-
-    final latTween = Tween<double>(
-      begin: startLatLng.latitude,
-      end: destLocation.latitude,
-    );
-    final lngTween = Tween<double>(
-      begin: startLatLng.longitude,
-      end: destLocation.longitude,
-    );
-    final zoomTween = Tween<double>(
-      begin: startZoom,
-      end: destZoom,
-    );
-
-    final controller = AnimationController(
-      duration: duration,
-      vsync: this,
-    );
-    _flyAnimationController = controller;
-
-    final animation = CurvedAnimation(
-      parent: controller,
-      curve: Curves.fastOutSlowIn,
-    );
-
-    controller.addListener(() {
-      try {
-        _mapController.move(
-          LatLng(latTween.evaluate(animation), lngTween.evaluate(animation)),
-          zoomTween.evaluate(animation),
-        );
-      } catch (_) {}
-    });
-
-    animation.addStatusListener((status) {
-      if (status == AnimationStatus.completed ||
-          status == AnimationStatus.dismissed) {
-        controller.dispose();
-        if (_flyAnimationController == controller) {
-          _flyAnimationController = null;
-        }
-      }
-    });
-
-    controller.forward();
-  }
-
-  /// Handle genuine GPS movement updates during active run
-  void _handleNewGpsPoint(LatLng newPoint) {
-    double deltaMeters = 0.0;
-    if (_routePoints.isNotEmpty) {
-      deltaMeters = Geolocator.distanceBetween(
-        _routePoints.last.latitude,
-        _routePoints.last.longitude,
-        newPoint.latitude,
-        newPoint.longitude,
-      );
-    }
-
-    // Ignore tiny GPS jitter (<1.2 meters)
-    if (deltaMeters >= 1.2) {
-      _rangeKm += (deltaMeters / 1000.0);
-      _stepCount += (deltaMeters / 0.76).round();
-      _routePoints.add(newPoint);
-      try {
-        _mapController.move(newPoint, _mapController.camera.zoom);
-      } catch (_) {}
-    }
-  }
-
-  void _toggleTracking() {
-    HapticFeedback.heavyImpact();
-    setState(() {
-      _isTracking = !_isTracking;
-    });
-
-    if (_isTracking) {
-      _startTrackingTimer();
-      // Lock camera onto current location
-      _animatedFlyTo(
-        LatLng(_currentLat, _currentLng),
-        MapboxConfig.localZoom,
-        duration: const Duration(milliseconds: 800),
+    if (_controller.isRunning) {
+      // Pause
+      _isFlyingIn = false;
+      _controller.pause();
+      _mapController.disableFollowCamera();
+    } else if (_controller.isPaused) {
+      // Resume
+      _controller.resume();
+      await _mapController.enableFollowCamera(
+        lat: _routeProgress?.snappedLat ?? _controller.lastAcceptedPoint?.latitude,
+        lng: _routeProgress?.snappedLng ?? _controller.lastAcceptedPoint?.longitude,
+        heading: _routeProgress?.forwardBearingDeg ?? _controller.lastAcceptedPoint?.heading,
+        forwardOffset: _plannedRoute != null,
       );
     } else {
-      _pauseTrackingTimer();
-    }
-  }
+      // START: Trigger dramatic Globe-to-Location Zooming Animation!
+      _isFlyingIn = true;
+      setState(() {});
 
-  void _startTrackingTimer() {
-    _trackingTimer?.cancel();
-    _trackingTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) return;
-      setState(() {
-        _secondsElapsed++;
+      // 1. Start tracking metrics & native sensors immediately
+      await _controller.start();
 
-        // If indoors/simulator without live GPS stream movement, simulate subtle realistic progression
-        if (!_hasLocationPermission || _positionSubscription == null) {
-          final stepsThisSec = 1 + (math.Random().nextInt(2));
-          _stepCount += stepsThisSec;
-          _rangeKm += (stepsThisSec * 0.00076);
+      // 2. Resolve freshest target coordinates (GPS or silently cached position)
+      final lastPoint = _controller.lastAcceptedPoint;
+      final targetLat = lastPoint?.latitude ?? _currentLat;
+      final targetLng = lastPoint?.longitude ?? _currentLng;
 
-          final lastPoint = _routePoints.isNotEmpty
-              ? _routePoints.last
-              : LatLng(_currentLat, _currentLng);
-          final jitterLat = (math.Random().nextDouble() - 0.45) * 0.00004;
-          final jitterLng = (math.Random().nextDouble() - 0.45) * 0.00004;
-          final simPoint = LatLng(
-            lastPoint.latitude + jitterLat,
-            lastPoint.longitude + jitterLng,
+      // Align camera & navigation arrow forward along the planned route when active
+      double targetHeading = lastPoint?.heading ?? _currentHeading;
+      double flyLat = targetLat;
+      double flyLng = targetLng;
+      final bool hasPlannedRoute = _plannedRoute != null;
+
+      if (hasPlannedRoute) {
+        final progress = RouteProgressTracker.computeProgress(
+          routeCoords: _plannedRoute!.coordinates,
+          userLat: targetLat,
+          userLng: targetLng,
+          fallbackHeadingDeg: targetHeading,
+        );
+        _routeProgress = progress;
+        flyLat = progress.snappedLat;
+        flyLng = progress.snappedLng;
+        targetHeading = progress.forwardBearingDeg;
+        if (_mapController.isReady) {
+          await _mapController.updateRouteProgress(progress);
+        }
+      }
+
+      // 3. Trigger cinematic fly-in from Globe down to street-level at 62° pitch facing forward
+      if (_mapController.isReady) {
+        await _mapController.flyInToLocation(
+          flyLat,
+          flyLng,
+          heading: targetHeading,
+          durationMs: hasPlannedRoute ? 2400 : 4500,
+          forwardOffset: hasPlannedRoute,
+        );
+      }
+
+      // 4. Once camera arrives at street level, hand over to forward-facing follow camera
+      Future.delayed(Duration(milliseconds: hasPlannedRoute ? 2500 : 4600), () {
+        if (!mounted) return;
+        _isFlyingIn = false;
+        if (_controller.isRunning) {
+          _mapController.enableFollowCamera(
+            lat: _routeProgress?.snappedLat ?? _controller.lastAcceptedPoint?.latitude ?? flyLat,
+            lng: _routeProgress?.snappedLng ?? _controller.lastAcceptedPoint?.longitude ?? flyLng,
+            heading: _routeProgress?.forwardBearingDeg ?? _controller.lastAcceptedPoint?.heading ?? targetHeading,
+            forwardOffset: _plannedRoute != null,
           );
-          _currentLat = simPoint.latitude;
-          _currentLng = simPoint.longitude;
-          _routePoints.add(simPoint);
         }
       });
-    });
-  }
-
-  void _pauseTrackingTimer() {
-    _trackingTimer?.cancel();
-  }
-
-  void _resetTracking() {
-    HapticFeedback.mediumImpact();
-    _trackingTimer?.cancel();
-    setState(() {
-      _isTracking = false;
-      _secondsElapsed = 0;
-      _stepCount = 0;
-      _rangeKm = 0.0;
-      _routePoints.clear();
-      _routePoints.add(LatLng(_currentLat, _currentLng));
-    });
-  }
-
-  void _recenterMap() {
-    HapticFeedback.lightImpact();
-    _animatedFlyTo(
-      LatLng(_currentLat, _currentLng),
-      MapboxConfig.localZoom,
-      duration: const Duration(milliseconds: 1000),
-    );
-
-    // Re-check permissions if not granted
-    if (!_hasLocationPermission) {
-      _initLocationWithFlyAnimation();
     }
+    setState(() {});
   }
 
-  void _toggleMapStyle() {
-    HapticFeedback.selectionClick();
-    setState(() {
-      if (_selectedMapStyle == MapboxConfig.customStyle) {
-        _selectedMapStyle = MapboxConfig.satelliteStyle;
-      } else if (_selectedMapStyle == MapboxConfig.satelliteStyle) {
-        _selectedMapStyle = MapboxConfig.darkStyle;
-      } else {
-        _selectedMapStyle = MapboxConfig.customStyle;
-      }
-    });
+  Future<void> _resetTracking() async {
+    HapticFeedback.mediumImpact();
+
+    if (_isTesting) {
+      _simTimer?.cancel();
+      setState(() {
+        _simIsTracking = false;
+        _simSeconds = 0;
+        _simSteps = 0;
+        _simRangeKm = 0.0;
+      });
+      return;
+    }
+
+    _isFlyingIn = false;
+    _plannedRoute = null;
+    _routeProgress = null;
+    await _controller.finish();
+    await _mapController.clearRoute();
+    await _mapController.clearPlannedRoute();
+    // Smoothly return camera to globe overview
+    await _mapController.resetToGlobe(durationMs: 2500);
+
+    if (mounted) {
+      _showSummarySheet();
+      setState(() {});
+    }
   }
 
   String _formatTimer(int totalSeconds) {
@@ -519,6 +460,37 @@ class _RunningStartScreenState extends State<RunningStartScreen>
     return '$minsStr:$secsStr';
   }
 
+  String _formatPace(double paceMinPerKm) {
+    if (paceMinPerKm <= 0.0 ||
+        paceMinPerKm.isInfinite ||
+        paceMinPerKm.isNaN ||
+        paceMinPerKm > 60.0) {
+      return "--'--\"";
+    }
+    final mins = paceMinPerKm.floor();
+    final secs = ((paceMinPerKm - mins) * 60).round();
+    return "$mins'${secs.toString().padLeft(2, '0')}\"";
+  }
+
+  // Display getters
+  bool get _isTrackingActive =>
+      _isTesting ? _simIsTracking : _controller.isRunning;
+
+  double get _displayRangeKm {
+    if (_isTesting) return _simRangeKm;
+    if (!_isTrackingActive && _plannedRoute != null) {
+      return _plannedRoute!.distanceKm;
+    }
+    return _controller.totalDistanceKm;
+  }
+
+  int get _displaySteps => _isTesting
+      ? _simSteps
+      : (_controller.totalDistanceMeters / 0.762).round();
+
+  int get _displaySeconds =>
+      _isTesting ? _simSeconds : _controller.movingTimeSeconds;
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -526,17 +498,17 @@ class _RunningStartScreenState extends State<RunningStartScreen>
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // 1. Full-Screen Interactive 2D Mapbox Canvas (isolated in RepaintBoundary for 60/120fps performance)
+          // 1. Full-Screen Interactive 3D Dusk Mapbox Canvas (starts on Globe)
           RepaintBoundary(
             child: _buildMapboxLayer(),
           ),
 
-          // 2. Bottom Black Gradient Overlay (fading into solid black for metrics & controls)
+          // 2. Bottom Deep Black Gradient Overlay
           Positioned(
             left: 0,
             right: 0,
             bottom: 0,
-            height: 400,
+            height: 420,
             child: IgnorePointer(
               child: Container(
                 decoration: const BoxDecoration(
@@ -558,28 +530,39 @@ class _RunningStartScreenState extends State<RunningStartScreen>
             ),
           ),
 
-          // 3. Top-Right Action Controls (Style Switcher & Recenter Button)
-          Positioned(
-            right: 20,
-            top: MediaQuery.of(context).padding.top + 12,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _buildMapStyleToggle(),
-                const SizedBox(width: 8),
-                _buildRecenterButton(),
-              ],
-            ),
-          ),
-
-          // 4. Top-Left Frosted Circular Close 'X' Button
+          // 3. Top-Left Frosted Circular Close 'X' Button
           Positioned(
             left: 20,
             top: MediaQuery.of(context).padding.top + 12,
             child: _buildCloseButton(),
           ),
 
-          // 5. Optional Location Alert Banner (if location service/permission disabled)
+          // 3b. Top-Right Route & Destination Picker Button (Matching Reference Image)
+          Positioned(
+            right: 20,
+            top: MediaQuery.of(context).padding.top + 12,
+            child: _buildRouteDestinationButton(),
+          ),
+
+          // 3c. Active Destination Pill (shows destination & remaining distance)
+          if (_plannedRoute != null)
+            Positioned(
+              top: MediaQuery.of(context).padding.top + 14,
+              left: 74,
+              right: 74,
+              child: Center(child: _buildPlannedRoutePill()),
+            ),
+
+          // 3d. Interactive Map Selection Hint Banner
+          if (_isMapSelectionMode)
+            Positioned(
+              top: MediaQuery.of(context).padding.top + 68,
+              left: 20,
+              right: 20,
+              child: Center(child: _buildMapSelectionBanner()),
+            ),
+
+          // 4. Optional Location Alert Banner
           if (_locationStatusMessage != null)
             Positioned(
               top: MediaQuery.of(context).padding.top + 68,
@@ -588,14 +571,7 @@ class _RunningStartScreenState extends State<RunningStartScreen>
               child: Center(child: _buildLocationAlertBanner()),
             ),
 
-          // 6. Mapbox Attribution Badge
-          Positioned(
-            left: 20,
-            bottom: 230,
-            child: _buildMapboxAttribution(),
-          ),
-
-          // 7. Bottom Section: Metrics Row + Glowing Start Button
+          // 5. Bottom Section: Metrics Row + Glowing Start Button
           Positioned(
             left: 0,
             right: 0,
@@ -610,6 +586,9 @@ class _RunningStartScreenState extends State<RunningStartScreen>
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    // Floating destination card preview when a destination is selected
+                    _buildFloatingDestinationCard(),
+
                     // Three Metrics: Range (km), Steps, Time
                     _buildMetricsRow(),
 
@@ -622,7 +601,7 @@ class _RunningStartScreenState extends State<RunningStartScreen>
 
                     // Button Action Label ("Start" / "Pause")
                     Text(
-                      _isTracking ? 'Pause' : 'Start',
+                      _isTrackingActive ? 'Pause' : 'Start',
                       style: AppTypography.base.copyWith(
                         color: Colors.white,
                         fontSize: 16,
@@ -632,7 +611,7 @@ class _RunningStartScreenState extends State<RunningStartScreen>
                     ),
 
                     // Secondary Finish / Reset control if tracking active
-                    if (_isTracking || _secondsElapsed > 0) ...[
+                    if (_isTrackingActive || _displaySeconds > 0) ...[
                       const SizedBox(height: 10),
                       GestureDetector(
                         onTap: _resetTracking,
@@ -659,156 +638,44 @@ class _RunningStartScreenState extends State<RunningStartScreen>
     );
   }
 
-  /// Builds the high-performance Mapbox layer with live tiles and fallback for headless tests
+  /// Builds the 3D Dusk Mapbox layer with Standard style & 3D buildings starting on Globe
   Widget _buildMapboxLayer() {
-    return FlutterMap(
-      mapController: _mapController,
-      options: MapOptions(
-        initialCenter: _isTesting
-            ? LatLng(_currentLat, _currentLng)
-            : const LatLng(
-                MapboxConfig.globeLatitude,
-                MapboxConfig.globeLongitude,
-              ),
-        initialZoom: _isTesting ? 14.0 : MapboxConfig.globeZoom,
-        minZoom: 1.5,
-        maxZoom: 18.5,
-        backgroundColor: const Color(0xFF0C1929),
-      ),
-      children: [
-        // Mapbox Raster Tiles Layer with 512px retina tiles & smooth caching buffers
-        if (!_isTesting)
-          TileLayer(
-            urlTemplate: MapboxConfig.getTileUrl(styleId: _selectedMapStyle),
-            tileDimension: 512,
-            zoomOffset: -1,
-            maxZoom: 18.5,
-            minZoom: 1.5,
-            panBuffer: 1,
-            keepBuffer: 2,
-            userAgentPackageName: 'com.revivalstep.tracker',
-            tileProvider: NetworkTileProvider(),
-            errorTileCallback: (tile, error, stackTrace) {},
-          )
-        else
-          // In headless tests, render dark terrain canvas without making remote HTTP calls
-          CustomPaint(
-            size: const Size(800, 1200),
-            painter: _MapboxDarkTerrainPainter(
-              pulseProgress: _pulseController.value,
-            ),
+    if (!_isTesting) {
+      return MapWidget(
+        key: const ValueKey('mapbox_3d_dusk_map_screen'),
+        textureView: true,
+        onMapCreated: _onMapCreated,
+        onStyleLoadedListener: _onStyleLoaded,
+        // ignore: deprecated_member_use
+        onTapListener: _onMapTapped,
+        // ignore: deprecated_member_use
+        cameraOptions: CameraOptions(
+          center: Point(
+            coordinates: Position(_currentLng, _currentLat),
           ),
-
-        // Live Route Polyline (Glowing Brand Red #FF0050)
-        PolylineLayer(
-          polylines: [
-            Polyline(
-              points: _routePoints,
-              strokeWidth: 4.5,
-              color: const Color(0xFFFF0050),
-              borderColor: const Color(0xFFD926B8).withValues(alpha: 0.6),
-              borderStrokeWidth: 2.0,
-            ),
-          ],
+          zoom: 1.5, // 3D Globe overview
+          pitch: 0.0,
         ),
+        styleUri: MapboxStyles.STANDARD,
+      );
+    }
 
-        // GPS Location Puck Marker (RepaintBoundary isolates continuous pulse)
-        MarkerLayer(
-          markers: [
-            Marker(
-              point: LatLng(_currentLat, _currentLng),
-              width: 64,
-              height: 64,
-              child: RepaintBoundary(
-                child: _buildLocationPuck(),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  /// Location Puck matching reference design:
-  /// - White directional heading cone
-  /// - Outer pulsating radar ripple wave
-  /// - Crisp white ring
-  /// - Vibrant royal blue dot
-  Widget _buildLocationPuck() {
-    return AnimatedBuilder(
-      animation: _pulseController,
-      builder: (context, child) {
-        final pulse = _pulseController.value;
-        return Stack(
-          alignment: Alignment.center,
-          children: [
-            // 1. Heading cone / direction arrow
-            Transform.rotate(
-              angle: (_currentHeading * math.pi / 180.0),
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: CustomPaint(
-                  size: const Size(16, 12),
-                  painter: _HeadingConePainter(),
-                ),
-              ),
-            ),
-
-            // 2. Outer pulsating radar ripple wave
-            Transform.scale(
-              scale: 0.75 + (pulse * 1.25),
-              child: Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: const Color(
-                    0xFF2F80ED,
-                  ).withValues(alpha: (1.0 - pulse) * 0.45),
-                  border: Border.all(
-                    color: const Color(
-                      0xFF56CCF2,
-                    ).withValues(alpha: (1.0 - pulse) * 0.6),
-                    width: 1.2,
-                  ),
-                ),
-              ),
-            ),
-
-            // 3. Crisp white outer ring
-            Container(
-              width: 22,
-              height: 22,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.45),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: Center(
-                // 4. Vibrant neon blue core puck dot
-                child: Container(
-                  width: 14,
-                  height: 14,
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Color(0xFF2F80ED),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        );
+    // Headless test fallback
+    return GestureDetector(
+      key: const ValueKey('mapbox_test_gesture_detector'),
+      onTap: () {
+        _handleMapSelection(_currentLat + 0.01, _currentLng + 0.01);
       },
+      child: CustomPaint(
+        size: const Size(800, 1200),
+        painter: _MapboxDarkTerrainPainter(
+          pulseProgress: _pulseController.value,
+        ),
+      ),
     );
   }
 
-  /// High-performance top-left circular close button (zero GPU blur overhead)
+  /// High-performance top-left circular close button
   Widget _buildCloseButton() {
     return GestureDetector(
       onTap: () {
@@ -848,80 +715,251 @@ class _RunningStartScreenState extends State<RunningStartScreen>
     );
   }
 
-  /// High-performance floating map style toggle button
-  Widget _buildMapStyleToggle() {
+  /// Top-right Route & Destination Picker Button matching user reference design
+  Widget _buildRouteDestinationButton() {
+    final hasRoute = _plannedRoute != null;
+
     return GestureDetector(
-      onTap: _toggleMapStyle,
+      onTap: () {
+        HapticFeedback.lightImpact();
+        RouteDestinationSheet.show(
+          context: context,
+          currentLat: _controller.lastAcceptedPoint?.latitude ?? _currentLat,
+          currentLng: _controller.lastAcceptedPoint?.longitude ?? _currentLng,
+          existingRoute: _plannedRoute,
+          onRouteSelected: _onRouteSelected,
+          onRouteCleared: _onRouteCleared,
+          onSelectOnMapRequested: () {
+            setState(() {
+              _isMapSelectionMode = true;
+            });
+          },
+        );
+      },
       child: Container(
         width: 44,
         height: 44,
         decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: const Color(0xFF1E2028).withValues(alpha: 0.88),
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: Colors.white.withValues(alpha: 0.14),
-            width: 1.0,
+            color: hasRoute ? const Color(0xFF007AFF) : Colors.black12,
+            width: hasRoute ? 2.0 : 1.0,
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.35),
-              blurRadius: 10,
+              color: hasRoute
+                  ? const Color(0xFF007AFF).withValues(alpha: 0.45)
+                  : Colors.black.withValues(alpha: 0.20),
+              blurRadius: hasRoute ? 12 : 8,
               offset: const Offset(0, 3),
             ),
           ],
         ),
         child: Center(
           child: Icon(
-            _selectedMapStyle == MapboxConfig.customStyle
-                ? Icons.map_rounded
-                : (_selectedMapStyle == MapboxConfig.satelliteStyle
-                    ? Icons.layers_rounded
-                    : Icons.public_rounded),
-            size: 19,
-            color: Colors.white,
+            Icons.alt_route_rounded,
+            size: 24,
+            color: hasRoute ? const Color(0xFF007AFF) : const Color(0xFF131D2E),
           ),
         ),
       ),
     );
   }
 
-  /// High-performance floating recenter button
-  Widget _buildRecenterButton() {
+  /// Active Destination Pill displayed along the top bar
+  Widget _buildPlannedRoutePill() {
+    if (_plannedRoute == null) return const SizedBox.shrink();
+
+    final remainingKm = _isTrackingActive && _routeProgress != null
+        ? _routeProgress!.remainingDistanceKm
+        : _plannedRoute!.distanceKm;
+    final bool isArrived = _isTrackingActive && (_routeProgress?.isArrived ?? false);
+
     return GestureDetector(
-      onTap: _recenterMap,
+      onTap: () {
+        if (_plannedRoute != null && _mapController.isReady) {
+          _mapController.frameRouteBounds(
+            _plannedRoute!.start.latitude,
+            _plannedRoute!.start.longitude,
+            _plannedRoute!.destination.latitude,
+            _plannedRoute!.destination.longitude,
+          );
+        }
+      },
       child: Container(
-        width: 44,
-        height: 44,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: const Color(0xFF1E2028).withValues(alpha: 0.88),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: 0.14),
-            width: 1.0,
-          ),
+          color: const Color(0xFF131D2E).withValues(alpha: 0.92),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: const Color(0xFFFF5518).withValues(alpha: 0.65)),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.35),
+              color: const Color(0xFFFF4500).withValues(alpha: 0.25),
               blurRadius: 10,
               offset: const Offset(0, 3),
             ),
           ],
         ),
-        child: Center(
-          child: _isLocating
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
-                  ),
-                )
-              : const Icon(
-                  CupertinoIcons.location_fill,
-                  size: 18,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.navigation_rounded, color: Color(0xFFFF6B1A), size: 14),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                isArrived
+                    ? '${_plannedRoute!.destination.name} · Arrived'
+                    : _isTrackingActive
+                        ? '${_plannedRoute!.destination.name} · ${remainingKm.toStringAsFixed(2)}km left'
+                        : '${_plannedRoute!.destination.name} · ${remainingKm.toStringAsFixed(2)}km',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.base.copyWith(
                   color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
                 ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            GestureDetector(
+              onTap: () {
+                HapticFeedback.lightImpact();
+                _onRouteCleared();
+              },
+              child: const Icon(
+                Icons.close_rounded,
+                size: 14,
+                color: Colors.white70,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Banner displayed when Map Selection mode is active
+  Widget _buildMapSelectionBanner() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFF007AFF),
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF007AFF).withValues(alpha: 0.45),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.touch_app_rounded, color: Colors.white, size: 16),
+          const SizedBox(width: 8),
+          Text(
+            'Tap anywhere on map to set destination',
+            style: AppTypography.base.copyWith(
+              color: Colors.white,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(width: 10),
+          GestureDetector(
+            onTap: () {
+              setState(() {
+                _isMapSelectionMode = false;
+              });
+            },
+            child: const Icon(Icons.close_rounded, color: Colors.white, size: 16),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Floating destination card displayed above the metrics before starting a run
+  Widget _buildFloatingDestinationCard() {
+    if (_plannedRoute == null || _isTrackingActive) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: const Color(0xFF131D2E).withValues(alpha: 0.95),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: const Color(0xFF007AFF).withValues(alpha: 0.6),
+            width: 1.2,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.45),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: const Color(0xFFFF0050).withValues(alpha: 0.2),
+                shape: BoxShape.circle,
+                border: Border.all(color: const Color(0xFFFF0050), width: 2),
+              ),
+              child: const Icon(Icons.location_on_rounded, color: Color(0xFFFF0050), size: 18),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    _plannedRoute!.destination.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.base.copyWith(
+                      color: Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    '${_plannedRoute!.distanceKm.toStringAsFixed(2)} km · ~${_plannedRoute!.estimatedWalkingMinutes} min walk',
+                    style: AppTypography.base.copyWith(
+                      color: const Color(0xFF007AFF),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            GestureDetector(
+              onTap: () {
+                HapticFeedback.lightImpact();
+                _onRouteCleared();
+              },
+              child: Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.1),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.close_rounded, color: Colors.white70, size: 16),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -931,7 +969,7 @@ class _RunningStartScreenState extends State<RunningStartScreen>
   Widget _buildLocationAlertBanner() {
     return GestureDetector(
       onTap: () async {
-        await Geolocator.openAppSettings();
+        await geo.Geolocator.openAppSettings();
       },
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -954,7 +992,7 @@ class _RunningStartScreenState extends State<RunningStartScreen>
           mainAxisSize: MainAxisSize.min,
           children: [
             const Icon(
-              CupertinoIcons.location_slash_fill,
+              Icons.location_off_rounded,
               size: 14,
               color: Color(0xFFFF0050),
             ),
@@ -976,45 +1014,7 @@ class _RunningStartScreenState extends State<RunningStartScreen>
     );
   }
 
-  /// Mapbox Attribution Badge
-  Widget _buildMapboxAttribution() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.08),
-          width: 0.8,
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            'mapbox',
-            style: AppTypography.base.copyWith(
-              color: Colors.white.withValues(alpha: 0.7),
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.5,
-            ),
-          ),
-          const SizedBox(width: 4),
-          Text(
-            '© OpenStreetMap',
-            style: AppTypography.base.copyWith(
-              color: Colors.white.withValues(alpha: 0.4),
-              fontSize: 9,
-              fontWeight: FontWeight.w400,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// Metrics Row: Range (km), Steps, Time (matching user request)
+  /// Metrics Row: Range (km), Steps, Time
   Widget _buildMetricsRow() {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -1023,19 +1023,19 @@ class _RunningStartScreenState extends State<RunningStartScreen>
       children: [
         // 1. Range (km)
         _buildMetricColumn(
-          value: _rangeKm.toStringAsFixed(2),
+          value: _displayRangeKm.toStringAsFixed(2),
           label: 'Range (km)',
         ),
 
         // 2. Steps
         _buildMetricColumn(
-          value: _stepCount.toString(),
+          value: _displaySteps.toString(),
           label: 'Steps',
         ),
 
         // 3. Time
         _buildMetricColumn(
-          value: _formatTimer(_secondsElapsed),
+          value: _formatTimer(_displaySeconds),
           label: 'Time',
         ),
       ],
@@ -1073,7 +1073,7 @@ class _RunningStartScreenState extends State<RunningStartScreen>
     );
   }
 
-  /// Glowing Circular Action Button with vibrant magenta-to-coral gradient matching image
+  /// Glowing Circular Action Button with vibrant magenta-to-coral gradient
   Widget _buildGlowingActionButton() {
     return GestureDetector(
       onTap: _toggleTracking,
@@ -1129,10 +1129,10 @@ class _RunningStartScreenState extends State<RunningStartScreen>
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 220),
                 child: Icon(
-                  _isTracking
+                  _isTrackingActive
                       ? Icons.pause_rounded
                       : Icons.play_arrow_rounded,
-                  key: ValueKey<bool>(_isTracking),
+                  key: ValueKey<bool>(_isTrackingActive),
                   color: Colors.white,
                   size: 38,
                 ),
@@ -1143,28 +1143,137 @@ class _RunningStartScreenState extends State<RunningStartScreen>
       ),
     );
   }
-}
 
-/// Heading direction cone painter
-class _HeadingConePainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.95)
-      ..style = PaintingStyle.fill;
+  /// Summary Sheet presented upon finishing the run
+  void _showSummarySheet() {
+    final distanceKm = _controller.totalDistanceKm;
+    final duration = _controller.movingDuration;
+    final pace = _formatPace(_controller.averagePaceMinPerKm);
+    final calories = _controller.estimatedCalories;
+    final steps = (_controller.totalDistanceMeters / 0.762).round();
 
-    final path = Path()
-      ..moveTo(size.width / 2, 0)
-      ..lineTo(size.width, size.height)
-      ..lineTo(size.width / 2, size.height * 0.72)
-      ..lineTo(0, size.height)
-      ..close();
-
-    canvas.drawPath(path, paint);
+    showModalBottomSheet(
+      context: context,
+      isDismissible: true,
+      enableDrag: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        return Container(
+          padding: const EdgeInsets.fromLTRB(24, 20, 24, 36),
+          decoration: const BoxDecoration(
+            color: Color(0xFF141519),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+            border: Border(
+              top: BorderSide(color: Color(0x33FFFFFF), width: 1.0),
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 44,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.white24,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
+              const Text(
+                'Run Completed! 🏁',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 20),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  _buildSummaryItem(
+                    'DISTANCE',
+                    '${distanceKm.toStringAsFixed(2)} km',
+                    Icons.straighten,
+                  ),
+                  _buildSummaryItem(
+                    'STEPS',
+                    '$steps',
+                    Icons.directions_walk_rounded,
+                  ),
+                  _buildSummaryItem(
+                    'TIME',
+                    _formatTimer(duration.inSeconds),
+                    Icons.timer_outlined,
+                  ),
+                  _buildSummaryItem(
+                    'AVG PACE',
+                    pace,
+                    Icons.speed,
+                  ),
+                  _buildSummaryItem(
+                    'CALORIES',
+                    '$calories kcal',
+                    Icons.local_fire_department_outlined,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              ElevatedButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFFF0050),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                child: const Text(
+                  'Done',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  Widget _buildSummaryItem(String label, String value, IconData icon) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, color: const Color(0xFFFF0050), size: 18),
+        const SizedBox(height: 6),
+        Text(
+          value,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 14,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          label,
+          style: const TextStyle(
+            color: Colors.white54,
+            fontSize: 10,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 /// Custom dark terrain canvas fallback for offline/test environments

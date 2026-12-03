@@ -7,6 +7,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import '../theme/huge_icons.dart';
 import '../widgets/flame_sparks_background.dart';
+import '../features/prayer_walk/prayer_walk.dart';
 import 'profile_view.dart';
 import 'invite_modal_sheet.dart';
 import 'event_routine_screen.dart';
@@ -85,6 +86,13 @@ class _ActivityTrackerScreenState extends State<ActivityTrackerScreen> {
       _isTracking = true;
     });
     Navigator.of(context).push(RunningStartScreen.route());
+  }
+
+  void _openPrayerWalkScreen() {
+    HapticFeedback.heavyImpact();
+    Navigator.of(context).push(
+      CupertinoPageRoute(builder: (_) => const WalkHomeScreen()),
+    );
   }
 
   void _toggleTracking() {
@@ -530,6 +538,7 @@ class _ActivityTrackerScreenState extends State<ActivityTrackerScreen> {
   Widget _buildUserPill() {
     return GestureDetector(
       onTap: () => showProfileModal(context),
+      onLongPress: _openPrayerWalkScreen,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(

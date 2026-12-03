@@ -76,11 +76,19 @@ void main() {
       );
       expect(find.text('Next'), findsOneWidget);
 
-      // Tap Next to advance to Step 3: Where you heard about us
+      // Tap Next to advance to Step 3: Location Sharing
       await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
 
-      // Step 3: Where you heard about us
+      // Step 3: Location Sharing
+      expect(find.text('Enable Location Sharing'), findsOneWidget);
+      expect(find.text('Allow Location'), findsOneWidget);
+
+      // Tap Allow Location to advance to Step 4: Where you heard about us
+      await tester.tap(find.text('Allow Location'));
+      await tester.pumpAndSettle();
+
+      // Step 4: Where you heard about us
       expect(find.text('Where you heard about us'), findsOneWidget);
       expect(find.text('Instagram'), findsOneWidget);
       expect(find.text('TikTok'), findsOneWidget);
@@ -505,7 +513,6 @@ void main() {
       expect(find.text('Steps'), findsOneWidget);
       expect(find.text('Time'), findsOneWidget);
       expect(find.text('Start'), findsOneWidget);
-      expect(find.text('mapbox'), findsOneWidget);
 
       // 4. Tap the Glowing Start Action Button to start tracking
       await tester.tap(find.byIcon(Icons.play_arrow_rounded));
@@ -515,16 +522,7 @@ void main() {
       expect(find.text('Pause'), findsOneWidget);
       expect(find.text('Finish & Save'), findsOneWidget);
 
-      // 5. Toggle map style
-      await tester.tap(find.byIcon(Icons.map_rounded));
-      await tester.pumpAndSettle();
-      expect(find.byIcon(Icons.layers_rounded), findsOneWidget);
-
-      // 6. Tap Recenter Button
-      await tester.tap(find.byIcon(CupertinoIcons.location_fill));
-      await tester.pumpAndSettle();
-
-      // 7. Finish & Save run
+      // 5. Finish & Save run
       await tester.tap(find.text('Finish & Save'));
       await tester.pumpAndSettle();
       expect(find.text('Start'), findsOneWidget);

@@ -6,6 +6,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import '../theme/huge_icons.dart';
+import '../features/prayer_walk/prayer_walk.dart';
 import 'profile_view.dart';
 import 'invite_modal_sheet.dart';
 import 'event_routine_screen.dart';
@@ -88,6 +89,13 @@ class _WalkViewState extends State<WalkView> {
         _timer?.cancel();
       }
     });
+  }
+
+  void _openPrayerWalkScreen() {
+    HapticFeedback.heavyImpact();
+    Navigator.of(context).push(
+      CupertinoPageRoute(builder: (_) => const WalkHomeScreen()),
+    );
   }
 
   String _formatMovingTime() {
@@ -488,7 +496,7 @@ class _WalkViewState extends State<WalkView> {
 
   Widget _buildUserPill() {
     return GestureDetector(
-      onTap: () => showProfileModal(context),
+      onTap: _openPrayerWalkScreen,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         decoration: BoxDecoration(
