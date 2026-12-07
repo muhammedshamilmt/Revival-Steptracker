@@ -7,6 +7,7 @@ import 'run_models.dart';
 /// Appends points to a crash-safe NDJSON file during the run.
 class RunStorage {
   static const String currentRunFilename = 'current_run_track.jsonl';
+  static const String completedWalksFilename = 'completed_walks.jsonl';
   File? _file;
   IOSink? _sink;
   bool _initialized = false;
@@ -104,6 +105,77 @@ class RunStorage {
     } catch (e) {
       debugPrint('RunStorage archiveRun error: $e');
       return null;
+    }
+  }
+
+  /// Append a completed walk record to local persistent storage.
+  Future<void> saveWalkRecord(SavedWalkRecord record) async {
+    if (_isTesting) return;
+    try {
+      final dir = await getApplicationDocumentsDirectory();
+      final file = File('${dir.path}/$completedWalksFilename');
+      await file.writeAsString(
+        '${jsonEncode(record.toJson())}\n',
+        mode: FileMode.append,
+        flush: true,
+      );
+    } catch (e) {
+      debugPrint('RunStorage saveWalkRecord error: $e');
+    }
+  }
+
+  /// Load saved walk records, optionally filtered by community vs private visibility.
+  Future<List<SavedWalkRecord>> loadWalkRecords({
+    WalkVisibility? visibilityFilter,
+  }) async {
+    if (_isTesting) return [];
+    try {
+      final dir = await getApplicationDocumentsDirectory();
+      final file = File('${dir.path}/$completedWalksFilename');
+      if (!await file.exists()) return [];
+
+      final lines = await file.readAsLines();
+      final records = <SavedWalkRecord>[];
+      for (final line in lines) {
+        final trimmed = line.trim();
+        if (trimmed.isEmpty) continue;
+        try {
+          final json = jsonDecode(trimmed) as Map<String, dynamic>;
+          final record = SavedWalkRecord.fromJson(json);
+          if (visibilityFilter == null ||
+              record.visibility == visibilityFilter) {
+            records.add(record);
+          }
+        } catch (_) {}
+      }
+      return records;
+    } catch (e) {
+      debugPrint('RunStorage loadWalkRecords error: $e');
+      return [];
+    }
+  }
+
+  /// Update the privacy visibility of an archived walk by ID.
+  Future<void> updateWalkVisibility(
+    String walkId,
+    WalkVisibility visibility,
+  ) async {
+    if (_isTesting) return;
+    try {
+      final records = await loadWalkRecords();
+      final idx = records.indexWhere((r) => r.id == walkId);
+      if (idx == -1) return;
+
+      records[idx] = records[idx].copyWith(visibility: visibility);
+      final dir = await getApplicationDocumentsDirectory();
+      final file = File('${dir.path}/$completedWalksFilename');
+      final buffer = StringBuffer();
+      for (final r in records) {
+        buffer.writeln(jsonEncode(r.toJson()));
+      }
+      await file.writeAsString(buffer.toString(), flush: true);
+    } catch (e) {
+      debugPrint('RunStorage updateWalkVisibility error: $e');
     }
   }
 

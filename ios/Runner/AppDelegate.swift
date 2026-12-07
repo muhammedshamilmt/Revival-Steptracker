@@ -1,6 +1,7 @@
 import Flutter
 import UIKit
 import CoreMotion
+import GoogleMaps
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -26,7 +27,61 @@ import CoreMotion
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    configureGoogleMaps()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  /// Resolves the Google Maps iOS API key from the bundled Flutter `.env` asset,
+  /// falling back to `Info.plist` (`GMSApiKey`) or process environment variables.
+  private func configureGoogleMaps() {
+    let envValues = loadBundledDotEnv()
+    let candidates: [String?] = [
+      envValues["GOOGLE_MAPS_IOS_API_KEY"],
+      envValues["GOOGLE_MAPS_API_KEY"],
+      Bundle.main.object(forInfoDictionaryKey: "GMSApiKey") as? String,
+      ProcessInfo.processInfo.environment["GOOGLE_MAPS_IOS_API_KEY"],
+      ProcessInfo.processInfo.environment["GOOGLE_MAPS_API_KEY"],
+    ]
+
+    if let apiKey = candidates.compactMap({ $0?.trimmingCharacters(in: .whitespacesAndNewlines) })
+      .first(where: { !$0.isEmpty && !$0.hasPrefix("$(") && $0 != "your_google_maps_api_key_here" }) {
+      GMSServices.provideAPIKey(apiKey)
+      NSLog("[GoogleMaps] iOS API key configured successfully")
+    } else {
+      // Provide a safe placeholder if not yet configured so debug launches don't crash on startup
+      GMSServices.provideAPIKey("UNCONFIGURED_GOOGLE_MAPS_API_KEY")
+      NSLog("[GoogleMaps] Warning: GOOGLE_MAPS_IOS_API_KEY / GOOGLE_MAPS_API_KEY not set in .env")
+    }
+  }
+
+  private func loadBundledDotEnv() -> [String: String] {
+    let assetKey = FlutterDartProject.lookupKey(forAsset: ".env")
+    let candidatePaths: [String?] = [
+      Bundle.main.bundleURL.appendingPathComponent("Frameworks/App.framework/flutter_assets/.env").path,
+      Bundle.main.bundleURL.appendingPathComponent(assetKey).path,
+      Bundle(identifier: "io.flutter.flutter.app")?.path(forResource: "flutter_assets/.env", ofType: nil),
+      Bundle.main.path(forResource: assetKey, ofType: nil),
+    ]
+
+    guard let path = candidatePaths.compactMap({ $0 }).first(where: { FileManager.default.fileExists(atPath: $0) }),
+          let contents = try? String(contentsOfFile: path, encoding: .utf8) else {
+      return [:]
+    }
+
+    var values: [String: String] = [:]
+    for rawLine in contents.components(separatedBy: .newlines) {
+      let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
+      if line.isEmpty || line.hasPrefix("#") { continue }
+      guard let idx = line.firstIndex(of: "=") else { continue }
+      let key = String(line[..<idx]).trimmingCharacters(in: .whitespaces)
+      var value = String(line[line.index(after: idx)...]).trimmingCharacters(in: .whitespaces)
+      if (value.hasPrefix("\"") && value.hasSuffix("\"")) ||
+         (value.hasPrefix("'") && value.hasSuffix("'")) {
+        value = String(value.dropFirst().dropLast())
+      }
+      values[key] = value
+    }
+    return values
   }
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {

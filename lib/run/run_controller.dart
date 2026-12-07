@@ -2,8 +2,70 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'location_service.dart';
+import 'route_progress_tracker.dart';
 import 'run_models.dart';
 import 'run_storage.dart';
+
+/// Lightweight 2D accuracy-weighted Kalman filter for GPS lat/lng smoothing.
+/// Keeps crisp responsiveness on sharp turns when satellite accuracy is high
+/// (~3–6m) while suppressing urban-canyon drift when accuracy degrades.
+class GpsKalmanFilter {
+  static const double _minAccuracyM = 1.0;
+
+  double? _lat;
+  double? _lng;
+  double _variance = -1.0; // negative = uninitialized
+  DateTime? _timestamp;
+
+  /// Process noise parameter (m/s) representing expected runner agility.
+  final double qMetersPerSecond;
+
+  GpsKalmanFilter({this.qMetersPerSecond = 3.0});
+
+  bool get isInitialized => _variance >= 0.0;
+
+  void reset() {
+    _lat = null;
+    _lng = null;
+    _variance = -1.0;
+    _timestamp = null;
+  }
+
+  ({double lat, double lng}) process({
+    required double lat,
+    required double lng,
+    required double accuracyM,
+    required DateTime timestamp,
+  }) {
+    final clampedAcc = accuracyM < _minAccuracyM ? _minAccuracyM : accuracyM;
+
+    if (_variance < 0.0 || _lat == null || _lng == null || _timestamp == null) {
+      _lat = lat;
+      _lng = lng;
+      _variance = clampedAcc * clampedAcc;
+      _timestamp = timestamp;
+      return (lat: lat, lng: lng);
+    }
+
+    final dtSeconds =
+        timestamp.difference(_timestamp!).inMilliseconds.abs() / 1000.0;
+    if (dtSeconds > 0.0) {
+      // Predict step: state uncertainty grows with time and runner agility
+      _variance += dtSeconds * qMetersPerSecond * qMetersPerSecond;
+      _timestamp = timestamp;
+    }
+
+    // Kalman gain K = variance / (variance + measurementVariance)
+    final measurementVariance = clampedAcc * clampedAcc;
+    final k = _variance / (_variance + measurementVariance);
+
+    _lat = _lat! + k * (lat - _lat!);
+    _lng = _lng! + k * (lng - _lng!);
+    _variance = (1.0 - k) * _variance;
+
+    return (lat: _lat!, lng: _lng!);
+  }
+}
 
 class RunController extends ChangeNotifier {
   final LocationService locationService;
@@ -30,6 +92,11 @@ class RunController extends ChangeNotifier {
   double _currentSpeedMs = 0.0;
   double get currentSpeedMs => _currentSpeedMs;
   double get currentSpeedKmh => _currentSpeedMs * 3.6;
+
+  double _smoothedHeadingDeg = 0.0;
+  double get smoothedHeadingDeg => _smoothedHeadingDeg;
+
+  final GpsKalmanFilter _kalmanFilter = GpsKalmanFilter();
 
   DateTime? _lastFixTime;
   Timer? _oneSecTicker;
@@ -59,7 +126,7 @@ class RunController extends ChangeNotifier {
     return (_movingTimeSeconds / 60.0) / totalDistanceKm;
   }
 
-  /// Estimated calories burned (~60 kcal/km for standard adult runner)
+  /// Estimated calories burned (~62 kcal/km for standard adult runner)
   int get estimatedCalories => (totalDistanceKm * 62.0).round();
 
   /// Start a new run or begin tracking
@@ -98,7 +165,9 @@ class RunController extends ChangeNotifier {
     if (_status != RunStatus.paused) return;
 
     _status = RunStatus.running;
-    // Reset last fix time so next point does not calculate distance or teleport jump during pause!
+    // Reset Kalman filter & last fix time so resuming does not cause a distance
+    // jump or lag back to the pre-pause position.
+    _kalmanFilter.reset();
     _lastFixTime = DateTime.now();
     notifyListeners();
   }
@@ -113,9 +182,11 @@ class RunController extends ChangeNotifier {
     _totalDistanceMeters = 0.0;
     _movingTimeSeconds = 0;
     _currentSpeedMs = 0.0;
+    _smoothedHeadingDeg = 0.0;
     _trackPoints.clear();
     _lastAcceptedPoint = null;
     _lastFixTime = null;
+    _kalmanFilter.reset();
 
     await storage.clearCurrentRun();
     notifyListeners();
@@ -136,6 +207,10 @@ class RunController extends ChangeNotifier {
 
     notifyListeners();
   }
+
+  /// Exposed for unit testing or simulated GPS replay.
+  @visibleForTesting
+  void ingestPosition(Position pos) => _handlePositionUpdate(pos);
 
   /// 1-second ticker for moving time calculation and stale-fix speed zeroing
   void _startTicker() {
@@ -163,7 +238,8 @@ class RunController extends ChangeNotifier {
     });
   }
 
-  /// Process raw GPS fixes through accuracy, jitter, teleport, and exponential smoothing filters
+  /// Process raw GPS fixes through accuracy, teleport, Kalman smoothing, and
+  /// course-over-ground heading fusion filters.
   void _handlePositionUpdate(Position pos) {
     if (_status != RunStatus.running) return;
 
@@ -180,65 +256,111 @@ class RunController extends ChangeNotifier {
     double stepDistanceMeters = 0.0;
 
     if (_lastAcceptedPoint != null) {
-      stepDistanceMeters = Geolocator.distanceBetween(
+      final rawStep = Geolocator.distanceBetween(
         _lastAcceptedPoint!.latitude,
         _lastAcceptedPoint!.longitude,
         pos.latitude,
         pos.longitude,
       );
 
-      // 3. Jitter Filter: ignore tiny steps (< minStepM, e.g. < 2m) to prevent distance inflation while standing
-      if (stepDistanceMeters < config.minStepM) {
+      // 3. Jitter Filter: ignore tiny steps (< minStepM) to prevent stationary drift
+      if (rawStep < config.minStepM) {
         return;
       }
 
-      // 4. GPS Lock Refinement vs Teleport Filter:
-      // When GPS satellite lock is initially acquired, accuracy improves dramatically (e.g. 50m -> 8m).
-      // If the fix is significantly more accurate at session start, refine the starting anchor rather
-      // than rejecting the true location as a teleport jump!
-      final bool isInitialRefinement = _trackPoints.isEmpty &&
+      // 4. GPS Lock Refinement vs Teleport Filter
+      final bool isInitialRefinement = _trackPoints.length <= 1 &&
           _lastAcceptedPoint!.accuracy != null &&
-          pos.accuracy < (_lastAcceptedPoint!.accuracy! * 0.85);
+          pos.accuracy < (_lastAcceptedPoint!.accuracy! * 0.75);
 
       if (isInitialRefinement) {
-        // High-precision GPS lock acquired: replace initial coarse anchor before movement accumulates
         _lastAcceptedPoint = null;
         _totalDistanceMeters = 0.0;
         _trackPoints.clear();
+        _kalmanFilter.reset();
         stepDistanceMeters = 0.0;
       } else {
         final timeDeltaSeconds =
             now.difference(_lastAcceptedPoint!.timestamp).inMilliseconds.abs() /
                 1000.0;
         if (timeDeltaSeconds > 0) {
-          final impliedSpeed = stepDistanceMeters / timeDeltaSeconds;
+          final impliedSpeed = rawStep / timeDeltaSeconds;
           if (impliedSpeed > config.maxSpeedMs) {
             debugPrint(
-                'RunController: Dropping teleport fix: delta=$stepDistanceMeters m in $timeDeltaSeconds s ($impliedSpeed m/s)');
+              'RunController: Dropping teleport fix: delta=$rawStep m in $timeDeltaSeconds s ($impliedSpeed m/s)',
+            );
             return;
           }
-        } else if (stepDistanceMeters > 30.0) {
+        } else if (rawStep > 30.0) {
           return;
         }
       }
     }
 
-    // 5. Exponential Smoothing on Coordinates
-    double smoothedLat = pos.latitude;
-    double smoothedLng = pos.longitude;
+    // 5. Accuracy-weighted 2D Kalman smoothing blended with config.routeSmoothing
+    final kalman = _kalmanFilter.process(
+      lat: pos.latitude,
+      lng: pos.longitude,
+      accuracyM: pos.accuracy > 0 ? pos.accuracy : 8.0,
+      timestamp: now,
+    );
+
     final alpha = config.routeSmoothing.clamp(0.05, 1.0);
+    double smoothedLat = kalman.lat;
+    double smoothedLng = kalman.lng;
 
     if (_lastAcceptedPoint != null) {
-      smoothedLat =
-          _lastAcceptedPoint!.latitude * (1 - alpha) + pos.latitude * alpha;
-      smoothedLng =
-          _lastAcceptedPoint!.longitude * (1 - alpha) + pos.longitude * alpha;
+      // Recalculate true filtered step distance from last accepted point
+      stepDistanceMeters = Geolocator.distanceBetween(
+        _lastAcceptedPoint!.latitude,
+        _lastAcceptedPoint!.longitude,
+        smoothedLat,
+        smoothedLng,
+      );
+      if (stepDistanceMeters < config.minStepM * 0.5) {
+        return;
+      }
     }
 
-    // 6. Exponential Smoothing on Speed
-    final rawSpeed = pos.speed > 0 ? pos.speed : 0.0;
-    _currentSpeedMs = _currentSpeedMs * (1 - alpha) + rawSpeed * alpha;
+    // 6. Smooth Speed (prefer hardware Doppler speed when valid, else implied speed)
+    double measuredSpeed = pos.speed > 0 ? pos.speed : 0.0;
+    if (measuredSpeed <= 0 && _lastAcceptedPoint != null) {
+      final dt =
+          now.difference(_lastAcceptedPoint!.timestamp).inMilliseconds.abs() /
+              1000.0;
+      if (dt > 0.2) {
+        measuredSpeed = (stepDistanceMeters / dt).clamp(0.0, config.maxSpeedMs);
+      }
+    }
+    _currentSpeedMs = _currentSpeedMs * (1 - alpha) + measuredSpeed * alpha;
     _lastFixTime = DateTime.now();
+
+    // 7. Smooth Bearing Fusion (hardware heading when moving cleanly, else course-over-ground)
+    double? resolvedHeading;
+    final hasValidHardwareHeading =
+        !pos.heading.isNaN && pos.heading >= 0.0 && pos.heading <= 360.0;
+    if (hasValidHardwareHeading && _currentSpeedMs >= 0.8) {
+      resolvedHeading = pos.heading;
+    } else if (_lastAcceptedPoint != null && stepDistanceMeters >= 2.0) {
+      resolvedHeading = RouteProgressTracker.computeBearing(
+        _lastAcceptedPoint!.latitude,
+        _lastAcceptedPoint!.longitude,
+        smoothedLat,
+        smoothedLng,
+      );
+    } else if (hasValidHardwareHeading) {
+      resolvedHeading = pos.heading;
+    }
+
+    if (resolvedHeading != null) {
+      _smoothedHeadingDeg = _trackPoints.isEmpty
+          ? resolvedHeading
+          : RouteProgressTracker.lerpBearing(
+              _smoothedHeadingDeg,
+              resolvedHeading,
+              0.35,
+            );
+    }
 
     // Accumulate verified distance
     _totalDistanceMeters += stepDistanceMeters;
@@ -249,7 +371,7 @@ class RunController extends ChangeNotifier {
       altitude: pos.altitude,
       accuracy: pos.accuracy,
       speed: _currentSpeedMs,
-      heading: pos.heading,
+      heading: _smoothedHeadingDeg,
       timestamp: now,
       distanceFromPrevM: stepDistanceMeters,
     );

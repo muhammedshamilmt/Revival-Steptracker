@@ -62,3 +62,4 @@ ios/Flutter/Flutter.podspec
 .env
 .env.*
 !.env.example
+ios/Flutter/GoogleMaps.xcconfig

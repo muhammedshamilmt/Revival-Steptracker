@@ -1,13 +1,9 @@
-import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:geolocator/geolocator.dart';
-import '../services/map_cache_manager.dart';
-import '../services/map_preload_service.dart';
-import '../services/mapbox_config.dart';
 import '../theme/app_typography.dart';
 import '../widgets/bold_rounded_icons.dart';
 import '../widgets/flame_sparks_background.dart';
@@ -96,8 +92,6 @@ class _UserOnboardingFlowScreenState extends State<UserOnboardingFlowScreen> {
   @override
   void initState() {
     super.initState();
-    // Warm up the map cache manager asynchronously
-    MapCacheManager.instance.initialize();
     _pageController = PageController();
     _vibeNameController = TextEditingController(text: widget.initialVibeName);
     _vibeNameFocusNode = FocusNode();
@@ -172,9 +166,6 @@ class _UserOnboardingFlowScreenState extends State<UserOnboardingFlowScreen> {
     setState(() => _isRequestingLocation = true);
 
     try {
-      double lat = MapboxConfig.defaultLat;
-      double lng = MapboxConfig.defaultLng;
-
       final isTesting =
           WidgetsBinding.instance.runtimeType.toString().contains('Test');
 
@@ -187,23 +178,14 @@ class _UserOnboardingFlowScreenState extends State<UserOnboardingFlowScreen> {
         if (permission == LocationPermission.always ||
             permission == LocationPermission.whileInUse) {
           try {
-            final position = await Geolocator.getCurrentPosition(
+            // Prime GPS fix early for instant Google Maps lock on first run
+            await Geolocator.getCurrentPosition(
               locationSettings: const LocationSettings(
                 timeLimit: Duration(seconds: 4),
               ),
             );
-            lat = position.latitude;
-            lng = position.longitude;
           } catch (_) {}
         }
-
-        // Start background preloading immediately!
-        unawaited(
-          MapPreloadService.instance.preloadLocation(
-            latitude: lat,
-            longitude: lng,
-          ),
-        );
       }
     } catch (_) {
       // Graceful fallback
@@ -216,16 +198,6 @@ class _UserOnboardingFlowScreenState extends State<UserOnboardingFlowScreen> {
   }
 
   void _skipLocation() {
-    final isTesting =
-        WidgetsBinding.instance.runtimeType.toString().contains('Test');
-    if (!isTesting) {
-      unawaited(
-        MapPreloadService.instance.preloadLocation(
-          latitude: MapboxConfig.defaultLat,
-          longitude: MapboxConfig.defaultLng,
-        ),
-      );
-    }
     _goToNextPage();
   }
 

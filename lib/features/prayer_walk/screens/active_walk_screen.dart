@@ -1,9 +1,7 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_map/flutter_map.dart';
-import 'package:latlong2/latlong.dart';
-import '../../../services/mapbox_config.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
+import '../../../services/google_maps_config.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_typography.dart';
 import '../providers/prayer_walk_provider.dart';
@@ -23,7 +21,9 @@ class ActiveWalkScreen extends StatefulWidget {
         final slide = Tween<Offset>(
           begin: const Offset(0.0, 1.0),
           end: Offset.zero,
-        ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic));
+        ).animate(
+          CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
+        );
         return SlideTransition(position: slide, child: child);
       },
       transitionDuration: const Duration(milliseconds: 320),
@@ -35,7 +35,38 @@ class ActiveWalkScreen extends StatefulWidget {
 }
 
 class _ActiveWalkScreenState extends State<ActiveWalkScreen> {
-  final MapController _mapController = MapController();
+  GoogleMapController? _mapController;
+  int _lastFollowedPointCount = 0;
+  bool _autoFollowEnabled = true;
+  double? _userZoom;
+  DateTime? _lastCameraAnimAt;
+
+  @override
+  void dispose() {
+    _mapController?.dispose();
+    super.dispose();
+  }
+
+  void _recenterOnPosition(LatLng pos, double heading, {bool force = false}) {
+    final now = DateTime.now();
+    if (!force &&
+        _lastCameraAnimAt != null &&
+        now.difference(_lastCameraAnimAt!) <
+            const Duration(milliseconds: 1400)) {
+      return;
+    }
+    _lastCameraAnimAt = now;
+    _mapController?.animateCamera(
+      CameraUpdate.newCameraPosition(
+        CameraPosition(
+          target: pos,
+          zoom: _userZoom ?? 17.2,
+          tilt: 60.0,
+          bearing: heading,
+        ),
+      ),
+    );
+  }
 
   String _formatDuration(int seconds) {
     final mins = (seconds ~/ 60).toString().padLeft(2, '0');
@@ -61,75 +92,76 @@ class _ActiveWalkScreenState extends State<ActiveWalkScreen> {
         final routePoints = provider.liveRoutePoints;
         final currentPos = routePoints.isNotEmpty
             ? routePoints.last
-            : const LatLng(MapboxConfig.defaultLat, MapboxConfig.defaultLng);
+            : const LatLng(
+                GoogleMapsConfig.defaultLat,
+                GoogleMapsConfig.defaultLng,
+              );
+
+        // Gently track the walker on each new GPS point only when auto-follow is enabled
+        if (_autoFollowEnabled &&
+            _mapController != null &&
+            routePoints.length > _lastFollowedPointCount &&
+            !provider.isPaused) {
+          _lastFollowedPointCount = routePoints.length;
+          _recenterOnPosition(currentPos, provider.currentHeading);
+        } else if (routePoints.length > _lastFollowedPointCount) {
+          _lastFollowedPointCount = routePoints.length;
+        }
+
+        final polylines = <Polyline>{};
+        if (routePoints.length >= 2) {
+          polylines.add(
+            Polyline(
+              polylineId: const PolylineId('walk_core'),
+              points: routePoints,
+              width: 5,
+              color: AppColors.primary,
+              startCap: Cap.roundCap,
+              endCap: Cap.roundCap,
+              jointType: JointType.round,
+              zIndex: 2,
+            ),
+          );
+        }
 
         return Scaffold(
           backgroundColor: AppColors.background,
           body: Stack(
             children: [
-              // 1. Live Mapbox Route Layer
-              FlutterMap(
-                mapController: _mapController,
-                options: MapOptions(
-                  initialCenter: currentPos,
-                  initialZoom: 16.5,
-                  interactionOptions: const InteractionOptions(
-                    flags: InteractiveFlag.pinchZoom | InteractiveFlag.drag,
+              // 1. Live Google Maps Route Layer (3D buildings + native location dot, no arrow marker)
+              Listener(
+                onPointerDown: (_) {
+                  if (_autoFollowEnabled) {
+                    setState(() => _autoFollowEnabled = false);
+                  }
+                },
+                child: GoogleMap(
+                  initialCameraPosition: CameraPosition(
+                    target: currentPos,
+                    zoom: 17.2,
+                    tilt: 60.0,
                   ),
+                  buildingsEnabled: true,
+                  compassEnabled: false,
+                  mapToolbarEnabled: false,
+                  zoomControlsEnabled: false,
+                  myLocationEnabled: true,
+                  myLocationButtonEnabled: false,
+                  padding: const EdgeInsets.only(bottom: 260),
+                  polylines: polylines,
+                  markers: const {},
+                  onCameraMove: (pos) => _userZoom = pos.zoom,
+                  onMapCreated: (controller) {
+                    _mapController = controller;
+                  },
                 ),
-                children: [
-                  TileLayer(
-                    urlTemplate: MapboxConfig.getTileUrl(styleId: MapboxConfig.customStyle),
-                    additionalOptions: {
-                      'accessToken': MapboxConfig.accessToken,
-                    },
-                  ),
-                  if (routePoints.isNotEmpty)
-                    PolylineLayer(
-                      polylines: [
-                        Polyline(
-                          points: routePoints,
-                          strokeWidth: 5.0,
-                          color: AppColors.primary,
-                        ),
-                      ],
-                    ),
-                  // Current GPS Puck
-                  MarkerLayer(
-                    markers: [
-                      Marker(
-                        point: currentPos,
-                        width: 44,
-                        height: 44,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.blueAccent.withValues(alpha: 0.3),
-                          ),
-                          child: Center(
-                            child: Container(
-                              width: 18,
-                              height: 18,
-                              decoration: const BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: Colors.blueAccent,
-                                border: Border.fromBorderSide(
-                                  BorderSide(color: Colors.white, width: 2.5),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
               ),
 
               // 2. Top Header Bar with Close/Back and Status Pill
               SafeArea(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -143,13 +175,18 @@ class _ActiveWalkScreenState extends State<ActiveWalkScreen> {
                             shape: BoxShape.circle,
                             border: Border.all(color: AppColors.cardBorder),
                           ),
-                          child: const Icon(Icons.arrow_back, color: Colors.white, size: 20),
+                          child: const Icon(
+                            Icons.arrow_back,
+                            color: Colors.white,
+                            size: 20,
+                          ),
                         ),
                       ),
 
                       // Status Badge (Pedometer & GPS health)
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 8),
                         decoration: BoxDecoration(
                           color: Colors.black.withValues(alpha: 0.75),
                           borderRadius: BorderRadius.circular(20),
@@ -165,7 +202,8 @@ class _ActiveWalkScreenState extends State<ActiveWalkScreen> {
                                 shape: BoxShape.circle,
                                 color: provider.isPaused
                                     ? Colors.amber
-                                    : (provider.pedometerStatus == PedometerStatus.unavailable
+                                    : (provider.pedometerStatus ==
+                                            PedometerStatus.unavailable
                                         ? Colors.orange
                                         : Colors.greenAccent),
                               ),
@@ -174,7 +212,8 @@ class _ActiveWalkScreenState extends State<ActiveWalkScreen> {
                             Text(
                               provider.isPaused
                                   ? 'Paused'
-                                  : (provider.pedometerStatus == PedometerStatus.unavailable
+                                  : (provider.pedometerStatus ==
+                                          PedometerStatus.unavailable
                                       ? 'Sensor N/A (GPS Only)'
                                       : 'Native Step Sensor Active'),
                               style: AppTypography.bodySmall.copyWith(
@@ -187,19 +226,41 @@ class _ActiveWalkScreenState extends State<ActiveWalkScreen> {
                         ),
                       ),
 
-                      // Center Map on Location Button
+                      // Toggle Auto-Follow on Location Button
                       GestureDetector(
                         onTap: () {
-                          _mapController.move(currentPos, 16.5);
+                          HapticFeedback.lightImpact();
+                          final next = !_autoFollowEnabled;
+                          setState(() => _autoFollowEnabled = next);
+                          if (next) {
+                            _recenterOnPosition(
+                              currentPos,
+                              provider.currentHeading,
+                              force: true,
+                            );
+                          }
                         },
                         child: Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.65),
+                            color: Colors.black.withValues(alpha: 0.72),
                             shape: BoxShape.circle,
-                            border: Border.all(color: AppColors.cardBorder),
+                            border: Border.all(
+                              color: _autoFollowEnabled
+                                  ? AppColors.primary
+                                  : AppColors.cardBorder,
+                              width: _autoFollowEnabled ? 1.8 : 1.0,
+                            ),
                           ),
-                          child: const Icon(Icons.my_location, color: Colors.white, size: 20),
+                          child: Icon(
+                            _autoFollowEnabled
+                                ? Icons.gps_fixed_rounded
+                                : Icons.gps_not_fixed_rounded,
+                            color: _autoFollowEnabled
+                                ? AppColors.primary
+                                : Colors.white,
+                            size: 20,
+                          ),
                         ),
                       ),
                     ],
@@ -221,12 +282,17 @@ class _ActiveWalkScreenState extends State<ActiveWalkScreen> {
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.warning_amber_rounded, color: Colors.white, size: 20),
+                        const Icon(
+                          Icons.warning_amber_rounded,
+                          color: Colors.white,
+                          size: 20,
+                        ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             provider.errorMessage!,
-                            style: AppTypography.bodySmall.copyWith(color: Colors.white),
+                            style: AppTypography.bodySmall
+                                .copyWith(color: Colors.white),
                           ),
                         ),
                       ],
@@ -243,7 +309,8 @@ class _ActiveWalkScreenState extends State<ActiveWalkScreen> {
                   padding: const EdgeInsets.fromLTRB(24, 20, 24, 34),
                   decoration: BoxDecoration(
                     color: AppColors.background.withValues(alpha: 0.94),
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+                    borderRadius:
+                        const BorderRadius.vertical(top: Radius.circular(28)),
                     border: const Border(
                       top: BorderSide(color: AppColors.cardBorder, width: 1.5),
                     ),
@@ -289,7 +356,8 @@ class _ActiveWalkScreenState extends State<ActiveWalkScreen> {
 
                       // Metrics Row: Distance · Duration · Pace
                       Container(
-                        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+                        padding: const EdgeInsets.symmetric(
+                            vertical: 14, horizontal: 16),
                         decoration: BoxDecoration(
                           color: AppColors.surface,
                           borderRadius: BorderRadius.circular(18),
@@ -298,11 +366,31 @@ class _ActiveWalkScreenState extends State<ActiveWalkScreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceAround,
                           children: [
-                            _buildStatItem('DISTANCE', '${provider.distanceKm.toStringAsFixed(2)} km'),
-                            Container(width: 1, height: 28, color: AppColors.cardBorder),
-                            _buildStatItem('TIME', _formatDuration(provider.activeDurationSeconds)),
-                            Container(width: 1, height: 28, color: AppColors.cardBorder),
-                            _buildStatItem('PACE', _formatPace(provider.distanceKm, provider.activeDurationSeconds)),
+                            _buildStatItem(
+                              'DISTANCE',
+                              '${provider.distanceKm.toStringAsFixed(2)} km',
+                            ),
+                            Container(
+                              width: 1,
+                              height: 28,
+                              color: AppColors.cardBorder,
+                            ),
+                            _buildStatItem(
+                              'TIME',
+                              _formatDuration(provider.activeDurationSeconds),
+                            ),
+                            Container(
+                              width: 1,
+                              height: 28,
+                              color: AppColors.cardBorder,
+                            ),
+                            _buildStatItem(
+                              'PACE',
+                              _formatPace(
+                                provider.distanceKm,
+                                provider.activeDurationSeconds,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -313,7 +401,6 @@ class _ActiveWalkScreenState extends State<ActiveWalkScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          // Pause / Resume Button
                           GestureDetector(
                             onTap: () {
                               HapticFeedback.heavyImpact();
@@ -328,31 +415,37 @@ class _ActiveWalkScreenState extends State<ActiveWalkScreen> {
                               height: 68,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: provider.isPaused ? Colors.green : Colors.amber.shade700,
+                                color: provider.isPaused
+                                    ? Colors.green
+                                    : Colors.amber.shade700,
                                 boxShadow: [
                                   BoxShadow(
-                                    color: (provider.isPaused ? Colors.green : Colors.amber).withValues(alpha: 0.4),
+                                    color: (provider.isPaused
+                                            ? Colors.green
+                                            : Colors.amber)
+                                        .withValues(alpha: 0.4),
                                     blurRadius: 16,
                                   ),
                                 ],
                               ),
                               child: Icon(
-                                provider.isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+                                provider.isPaused
+                                    ? Icons.play_arrow_rounded
+                                    : Icons.pause_rounded,
                                 color: Colors.white,
                                 size: 36,
                               ),
                             ),
                           ),
-
                           const SizedBox(width: 24),
-
-                          // Finish Walk Button
                           GestureDetector(
                             onTap: () async {
                               HapticFeedback.heavyImpact();
-                              final confirmed = await _showFinishDialog(context);
+                              final confirmed =
+                                  await _showFinishDialog(context);
                               if (confirmed == true && context.mounted) {
-                                final finishedWalk = await provider.finishWalk();
+                                final finishedWalk =
+                                    await provider.finishWalk();
                                 if (finishedWalk != null && context.mounted) {
                                   Navigator.of(context).pushReplacement(
                                     WalkSummaryScreen.route(finishedWalk),
@@ -368,7 +461,8 @@ class _ActiveWalkScreenState extends State<ActiveWalkScreen> {
                                 color: AppColors.primary,
                                 boxShadow: [
                                   BoxShadow(
-                                    color: AppColors.primary.withValues(alpha: 0.5),
+                                    color: AppColors.primary
+                                        .withValues(alpha: 0.5),
                                     blurRadius: 20,
                                   ),
                                 ],
@@ -422,20 +516,30 @@ class _ActiveWalkScreenState extends State<ActiveWalkScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surface,
-        title: Text('Finish Prayer Walk?', style: AppTypography.heading3.copyWith(color: Colors.white)),
+        title: Text(
+          'Finish Prayer Walk?',
+          style: AppTypography.heading3.copyWith(color: Colors.white),
+        ),
         content: Text(
           'Your total steps, GPS distance, and prayer route will be saved.',
-          style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary),
+          style:
+              AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text('Cancel', style: AppTypography.button.copyWith(color: AppColors.textMuted)),
+            child: Text(
+              'Cancel',
+              style: AppTypography.button.copyWith(color: AppColors.textMuted),
+            ),
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(ctx).pop(true),
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
-            child: Text('Finish', style: AppTypography.button.copyWith(color: Colors.white)),
+            child: Text(
+              'Finish',
+              style: AppTypography.button.copyWith(color: Colors.white),
+            ),
           ),
         ],
       ),

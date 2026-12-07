@@ -3,14 +3,12 @@ import '../screens/running_start_screen.dart';
 import 'run_controller.dart';
 import 'run_map_controller.dart';
 
-/// Full-screen 3D Dusk Run Tracker Screen matching RevivalStep design:
-/// - Starts on a 3D globe, then flies down to the user's street over ~7s
-/// - Purple "dusk" look with 3D extruded buildings and shadows
-/// - Blue location puck with heading direction chevron
-/// - Camera tilted at 62° smoothly following runner with 2D/3D tilt toggle
-/// - Glowing dual-layer route line behind runner
-/// - RevivalStep UI: frosted close button, 3-metric row (Range, Steps, Time),
-///   radiant glowing circular Start/Pause button, and completion summary sheet.
+/// Full-screen Google Maps 3D Dusk Run Tracker Screen:
+/// - Custom Dark Purple-Dusk Google Map style with native 3D buildings
+/// - Custom 3D orange-red directional navigation arrow & warm halo
+/// - Tilted 60° heading-up follow camera with glowing split route & road connector
+/// - RevivalStep UI: frosted close button, destination route picker, 3-metric row
+///   (Range, Steps, Time), radiant glowing Start/Pause button, and completion summary.
 class RunScreen extends StatelessWidget {
   final RunController? controller;
   final RunMapController? mapController;

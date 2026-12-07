@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:revivalstep_tracker/run/route_progress_tracker.dart';
+import 'package:revivalstep_tracker/run/run_controller.dart';
+import 'package:revivalstep_tracker/services/route_navigation_service.dart';
 
 void main() {
   group('RouteProgressTracker', () {
@@ -24,6 +26,8 @@ void main() {
       expect(snap.forwardBearingDeg, anyOf(closeTo(0.0, 2.0), closeTo(360.0, 2.0)));
       expect(snap.progressFraction, closeTo(0.0, 0.01));
       expect(snap.isArrived, isFalse);
+      expect(snap.isOffRoute, isFalse);
+      expect(snap.roadConnectorCoordinates, isEmpty);
     });
 
     test('midway along first segment: splits passed (grey) and remaining (orange-red)', () {
@@ -48,6 +52,31 @@ void main() {
       expect(snap.remainingDistanceMeters, greaterThan(700.0));
       expect(snap.progressFraction, inInclusiveRange(0.2, 0.35));
       expect(snap.isArrived, isFalse);
+      expect(snap.isOffRoute, isFalse);
+    });
+
+    test('slightly offset from road (~15m): produces road-connector bridge while still snapped', () {
+      final snap = RouteProgressTracker.computeProgress(
+        routeCoords: lRoute,
+        userLat: 10.0025,
+        userLng: 76.00015, // ~16m east of road
+      );
+
+      expect(snap.roadConnectorCoordinates.length, equals(2));
+      expect(snap.roadConnectorCoordinates.first[0], closeTo(76.00015, 1e-6));
+      expect(snap.roadConnectorCoordinates.last[0], closeTo(76.000, 1e-4));
+      expect(snap.isOffRoute, isFalse);
+    });
+
+    test('far off-route (> 55m): flags isOffRoute for automatic Google Routes rerouting', () {
+      final snap = RouteProgressTracker.computeProgress(
+        routeCoords: lRoute,
+        userLat: 10.0025,
+        userLng: 76.0010, // ~110m east of road
+      );
+
+      expect(snap.isOffRoute, isTrue);
+      expect(snap.roadConnectorCoordinates.length, equals(2));
     });
 
     test('on second segment heading East: forward bearing rotates to ~90°', () {
@@ -59,6 +88,7 @@ void main() {
 
       expect(snap.forwardBearingDeg, closeTo(90.0, 2.0));
       expect(snap.progressFraction, greaterThan(0.65));
+      expect(snap.activeSegmentIndex, equals(1));
       expect(snap.isArrived, isFalse);
     });
 
@@ -70,8 +100,55 @@ void main() {
       );
 
       expect(snap.isArrived, isTrue);
+      expect(snap.isOffRoute, isFalse);
       expect(snap.remainingDistanceMeters, equals(0.0));
       expect(snap.progressFraction, equals(1.0));
+    });
+
+    test('lerpBearing smoothly crosses 350° -> 10° through 0° North', () {
+      final mid = RouteProgressTracker.lerpBearing(350.0, 10.0, 0.5);
+      expect(mid, anyOf(closeTo(0.0, 0.5), closeTo(360.0, 0.5)));
+    });
+  });
+
+  group('Google Routes Polyline Decoder & Kalman Filter', () {
+    test('decodes standard Google Encoded Polyline accurately', () {
+      // Official Google Polyline Algorithm example:
+      // (38.5, -120.2), (40.7, -120.95), (43.252, -126.453)
+      const encoded = '_p~iF~ps|U_ulLnnqC_mqNvxq`@';
+      final coords = RouteNavigationService.decodeEncodedPolyline(encoded);
+
+      expect(coords.length, equals(3));
+      expect(coords[0][1], closeTo(38.5, 1e-4));
+      expect(coords[0][0], closeTo(-120.2, 1e-4));
+      expect(coords[1][1], closeTo(40.7, 1e-4));
+      expect(coords[1][0], closeTo(-120.95, 1e-4));
+      expect(coords[2][1], closeTo(43.252, 1e-4));
+      expect(coords[2][0], closeTo(-126.453, 1e-4));
+    });
+
+    test('parses Google Routes API v2 duration strings', () {
+      expect(RouteNavigationService.parseGoogleDurationSeconds('842s'), 842.0);
+      expect(RouteNavigationService.parseGoogleDurationSeconds('12.5s'), 12.5);
+      expect(RouteNavigationService.parseGoogleDurationSeconds(null), isNull);
+    });
+
+    test('GpsKalmanFilter dampens noisy spike while converging on accurate fix', () {
+      final kf = GpsKalmanFilter();
+      final t0 = DateTime(2026, 1, 1, 10, 0, 0);
+
+      final p0 = kf.process(lat: 10.0000, lng: 76.0000, accuracyM: 4.0, timestamp: t0);
+      expect(p0.lat, closeTo(10.0000, 1e-6));
+
+      // Noisy 25m spike 1 second later should be heavily damped
+      final pNoisy = kf.process(
+        lat: 10.0005,
+        lng: 76.0005,
+        accuracyM: 25.0,
+        timestamp: t0.add(const Duration(seconds: 1)),
+      );
+      expect(pNoisy.lat, lessThan(10.00015));
+      expect(pNoisy.lng, lessThan(76.00015));
     });
   });
 }

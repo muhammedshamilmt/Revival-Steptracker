@@ -14,9 +14,6 @@ rootProject.layout.buildDirectory.value(newBuildDir)
 subprojects {
     val newSubprojectBuildDir: Directory = newBuildDir.dir(project.name)
     project.layout.buildDirectory.value(newSubprojectBuildDir)
-    if (project.name.contains("mapbox_maps_flutter")) {
-        project.pluginManager.apply("org.jetbrains.kotlin.android")
-    }
 }
 subprojects {
     project.evaluationDependsOn(":app")

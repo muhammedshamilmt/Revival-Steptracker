@@ -42,35 +42,29 @@ class TrackPoint {
   }
 
   Map<String, dynamic> toJson() => {
-        'latitude': latitude,
-        'longitude': longitude,
-        'altitude': altitude,
-        'accuracy': accuracy,
-        'speed': speed,
-        'heading': heading,
-        'timestamp': timestamp.toIso8601String(),
-        'distanceFromPrevM': distanceFromPrevM,
-      };
+    'latitude': latitude,
+    'longitude': longitude,
+    'altitude': altitude,
+    'accuracy': accuracy,
+    'speed': speed,
+    'heading': heading,
+    'timestamp': timestamp.toIso8601String(),
+    'distanceFromPrevM': distanceFromPrevM,
+  };
 
   factory TrackPoint.fromJson(Map<String, dynamic> json) => TrackPoint(
-        latitude: (json['latitude'] as num).toDouble(),
-        longitude: (json['longitude'] as num).toDouble(),
-        altitude: (json['altitude'] as num?)?.toDouble(),
-        accuracy: (json['accuracy'] as num?)?.toDouble(),
-        speed: (json['speed'] as num?)?.toDouble(),
-        heading: (json['heading'] as num?)?.toDouble(),
-        timestamp: DateTime.parse(json['timestamp'] as String),
-        distanceFromPrevM:
-            (json['distanceFromPrevM'] as num?)?.toDouble() ?? 0.0,
-      );
+    latitude: (json['latitude'] as num).toDouble(),
+    longitude: (json['longitude'] as num).toDouble(),
+    altitude: (json['altitude'] as num?)?.toDouble(),
+    accuracy: (json['accuracy'] as num?)?.toDouble(),
+    speed: (json['speed'] as num?)?.toDouble(),
+    heading: (json['heading'] as num?)?.toDouble(),
+    timestamp: DateTime.parse(json['timestamp'] as String),
+    distanceFromPrevM: (json['distanceFromPrevM'] as num?)?.toDouble() ?? 0.0,
+  );
 }
 
-enum RunStatus {
-  idle,
-  running,
-  paused,
-  finished,
-}
+enum RunStatus { idle, running, paused, finished }
 
 class TrackingConfig {
   /// Drops GPS fixes with accuracy worse than this threshold (meters).
@@ -120,4 +114,134 @@ class TrackingConfig {
     this.flyInDurationMs = 7000,
     this.staleFixTimeoutSec = 3,
   });
+}
+
+/// Controls whether a walk's covered map & notes are visible on the community map.
+enum WalkVisibility {
+  community,
+  private;
+
+  bool get isPrivate => this == WalkVisibility.private;
+}
+
+/// A note pinned at a GPS coordinate during a walk.
+class WalkNote {
+  final String id;
+  final String text;
+  final double latitude;
+  final double longitude;
+  final DateTime timestamp;
+
+  const WalkNote({
+    required this.id,
+    required this.text,
+    required this.latitude,
+    required this.longitude,
+    required this.timestamp,
+  });
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'text': text,
+    'latitude': latitude,
+    'longitude': longitude,
+    'timestamp': timestamp.toIso8601String(),
+  };
+
+  factory WalkNote.fromJson(Map<String, dynamic> json) => WalkNote(
+    id: json['id'] as String,
+    text: json['text'] as String,
+    latitude: (json['latitude'] as num).toDouble(),
+    longitude: (json['longitude'] as num).toDouble(),
+    timestamp: DateTime.parse(json['timestamp'] as String),
+  );
+}
+
+/// Completed walk archive including visibility setting, route coordinates, and pinned notes.
+class SavedWalkRecord {
+  final String id;
+  final DateTime completedAt;
+  final double distanceKm;
+  final int steps;
+  final int durationSeconds;
+  final WalkVisibility visibility;
+  final String? locationLabel;
+  final List<List<double>> coordinates; // [[lng, lat], ...]
+  final List<WalkNote> notes;
+
+  const SavedWalkRecord({
+    required this.id,
+    required this.completedAt,
+    required this.distanceKm,
+    required this.steps,
+    required this.durationSeconds,
+    required this.visibility,
+    this.locationLabel,
+    this.coordinates = const [],
+    this.notes = const [],
+  });
+
+  SavedWalkRecord copyWith({WalkVisibility? visibility}) {
+    return SavedWalkRecord(
+      id: id,
+      completedAt: completedAt,
+      distanceKm: distanceKm,
+      steps: steps,
+      durationSeconds: durationSeconds,
+      visibility: visibility ?? this.visibility,
+      locationLabel: locationLabel,
+      coordinates: coordinates,
+      notes: notes,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'completedAt': completedAt.toIso8601String(),
+    'distanceKm': distanceKm,
+    'steps': steps,
+    'durationSeconds': durationSeconds,
+    'visibility': visibility.name,
+    'locationLabel': locationLabel,
+    'coordinates': coordinates,
+    'notes': notes.map((n) => n.toJson()).toList(),
+  };
+
+  factory SavedWalkRecord.fromJson(Map<String, dynamic> json) {
+    final rawVis = json['visibility'] as String?;
+    final visibility = WalkVisibility.values.firstWhere(
+      (v) => v.name == rawVis,
+      orElse: () => WalkVisibility.community,
+    );
+    final rawCoords = json['coordinates'] as List<dynamic>? ?? const [];
+    final coords = rawCoords
+        .map(
+          (c) =>
+              (c as List<dynamic>).map((v) => (v as num).toDouble()).toList(),
+        )
+        .toList();
+    final rawNotes = json['notes'] as List<dynamic>? ?? const [];
+    final parsedNotes = rawNotes
+        .map((n) => WalkNote.fromJson(n as Map<String, dynamic>))
+        .toList();
+
+    return SavedWalkRecord(
+      id: json['id'] as String,
+      completedAt: DateTime.parse(json['completedAt'] as String),
+      distanceKm: (json['distanceKm'] as num).toDouble(),
+      steps: (json['steps'] as num).toInt(),
+      durationSeconds: (json['durationSeconds'] as num).toInt(),
+      visibility: visibility,
+      locationLabel: json['locationLabel'] as String?,
+      coordinates: coords,
+      notes: parsedNotes,
+    );
+  }
+}
+
+/// Filters saved walks to only those shared with the community coverage map.
+List<SavedWalkRecord> filterWalksForCommunity(List<SavedWalkRecord> records) {
+  return records
+      .where((r) => r.visibility == WalkVisibility.community)
+      .toList();
 }

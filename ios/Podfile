@@ -1,5 +1,4 @@
-# Uncomment this line to define a global platform for your project
-# platform :ios, '13.0'
+platform :ios, '14.0'
 
 # CocoaPods analytics sends network stats synchronously affecting flutter build latency.
 ENV['COCOAPODS_DISABLE_STATS'] = 'true'
@@ -26,6 +25,35 @@ end
 require File.expand_path(File.join('packages', 'flutter_tools', 'bin', 'podhelper'), flutter_root)
 
 flutter_ios_podfile_setup
+
+# Inject Google Maps iOS API key from root .env into Flutter/GoogleMaps.xcconfig
+def write_google_maps_xcconfig
+  ios_dir = File.dirname(File.realpath(__FILE__))
+  env_path = File.expand_path(File.join('..', '.env'), ios_dir)
+  env_values = {}
+  if File.exist?(env_path)
+    File.foreach(env_path) do |raw_line|
+      line = raw_line.strip
+      next if line.empty? || line.start_with?('#')
+      key, val = line.split('=', 2)
+      next unless key && val
+      val = val.strip.gsub(/\A["']|["']\z/, '')
+      env_values[key.strip] = val
+    end
+  end
+
+  api_key = [
+    env_values['GOOGLE_MAPS_IOS_API_KEY'],
+    env_values['GOOGLE_MAPS_API_KEY'],
+    ENV['GOOGLE_MAPS_IOS_API_KEY'],
+    ENV['GOOGLE_MAPS_API_KEY'],
+  ].find { |v| v && !v.strip.empty? && v.strip != 'your_google_maps_api_key_here' } || ''
+
+  xcconfig_path = File.join(ios_dir, 'Flutter', 'GoogleMaps.xcconfig')
+  File.write(xcconfig_path, "GOOGLE_MAPS_IOS_API_KEY = #{api_key}\n")
+end
+
+write_google_maps_xcconfig
 
 target 'Runner' do
   use_frameworks!

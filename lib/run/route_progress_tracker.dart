@@ -2,17 +2,26 @@ import 'dart:math' as math;
 
 /// Snapshot of the runner's live progress along a planned route, splitting the
 /// geometry into passed (behind user) and remaining (ahead of user) segments,
-/// along with a smooth forward-looking compass bearing.
+/// plus a dashed road-connector bridge when slightly off-road and a smooth
+/// forward-looking compass bearing.
 class RouteProgressSnapshot {
   /// Snapped coordinate (or user's coordinate if off-route) on the map.
   final double snappedLat;
   final double snappedLng;
+
+  /// Closest point directly on the road polyline (even when off-route).
+  final double roadLat;
+  final double roadLng;
 
   /// Route coordinates already passed behind the runner (`[[lng, lat], ...]`).
   final List<List<double>> completedCoordinates;
 
   /// Remaining route coordinates ahead of the runner (`[[lng, lat], ...]`).
   final List<List<double>> remainingCoordinates;
+
+  /// Short dashed road-connector bridge connecting raw GPS to the road polyline
+  /// when the user is offset from the road centerline (`[[lng, lat], ...]`).
+  final List<List<double>> roadConnectorCoordinates;
 
   /// Forward compass bearing in degrees (`0..360`, 0 = North, 90 = East).
   final double forwardBearingDeg;
@@ -29,34 +38,55 @@ class RouteProgressSnapshot {
   /// Normalized completion ratio (`0.0` at start, `1.0` at destination).
   final double progressFraction;
 
+  /// Index of the active polyline segment matched for forward monotonic tracking.
+  final int activeSegmentIndex;
+
   /// True when within arrival radius of destination.
   final bool isArrived;
+
+  /// True when the runner deviated far enough from the planned road that an
+  /// automatic Google Routes API v2 reroute should be requested.
+  final bool isOffRoute;
 
   const RouteProgressSnapshot({
     required this.snappedLat,
     required this.snappedLng,
+    required this.roadLat,
+    required this.roadLng,
     required this.completedCoordinates,
     required this.remainingCoordinates,
+    this.roadConnectorCoordinates = const [],
     required this.forwardBearingDeg,
     required this.remainingDistanceMeters,
     required this.traveledOnRouteMeters,
     required this.distanceOffRouteMeters,
     required this.progressFraction,
+    this.activeSegmentIndex = 0,
     required this.isArrived,
+    this.isOffRoute = false,
   });
 
   double get remainingDistanceKm => remainingDistanceMeters / 1000.0;
 }
 
-/// Pure-Dart geometry engine for forward route navigation:
-/// - Snaps the runner's GPS position onto the closest segment of the route
+/// Pure-Dart geometry engine for forward route navigation & road connection:
+/// - Snaps the runner's GPS position onto the closest segment of the road route
+///   with optional forward-monotonic bias to avoid backward snaps on loops
 /// - Splits the route into passed (behind) and forward (ahead) polylines
+/// - Generates a visual road-connector bridge when slightly off the road
+/// - Detects off-route deviation to trigger live Google Routes API rerouting
 /// - Computes a smooth look-ahead bearing so the arrow & camera face forward
-/// - Calculates accurate remaining distance along the actual street polyline
 class RouteProgressTracker {
   /// Snap threshold: if user is within this distance of the route, snap the
-  /// navigation arrow cleanly onto the route line.
+  /// navigation arrow cleanly onto the road line.
   static const double snapThresholdMeters = 40.0;
+
+  /// Distance above which a subtle dashed road-connector bridge is shown from
+  /// the runner's raw GPS position to the road centerline.
+  static const double connectorShowThresholdMeters = 6.0;
+
+  /// Deviation threshold beyond which automatic rerouting is recommended.
+  static const double rerouteThresholdMeters = 55.0;
 
   /// Look-ahead distance along the remaining route for smooth turn orientation.
   static const double lookAheadMeters = 25.0;
@@ -67,26 +97,33 @@ class RouteProgressTracker {
   /// Computes live route progress for `(userLat, userLng)` along `routeCoords`
   /// where each coordinate is `[longitude, latitude]`.
   ///
-  /// Optionally pass `minSegmentIndex` to bias forward progression and prevent
-  /// snapping backward onto earlier overlapping loops.
+  /// Pass [minSegmentIndex] from the previous snapshot to bias forward
+  /// progression and prevent snapping backward onto overlapping out-and-back
+  /// loops while still allowing recovery if the runner truly turns around.
   static RouteProgressSnapshot computeProgress({
     required List<List<double>> routeCoords,
     required double userLat,
     required double userLng,
     double? fallbackHeadingDeg,
+    int? minSegmentIndex,
   }) {
     if (routeCoords.isEmpty) {
       return RouteProgressSnapshot(
         snappedLat: userLat,
         snappedLng: userLng,
+        roadLat: userLat,
+        roadLng: userLng,
         completedCoordinates: const [],
         remainingCoordinates: const [],
+        roadConnectorCoordinates: const [],
         forwardBearingDeg: _normalizeBearing(fallbackHeadingDeg ?? 0.0),
         remainingDistanceMeters: 0.0,
         traveledOnRouteMeters: 0.0,
         distanceOffRouteMeters: 0.0,
         progressFraction: 0.0,
+        activeSegmentIndex: 0,
         isArrived: false,
+        isOffRoute: false,
       );
     }
 
@@ -97,6 +134,8 @@ class RouteProgressTracker {
       return RouteProgressSnapshot(
         snappedLat: pLat,
         snappedLng: pLng,
+        roadLat: pLat,
+        roadLng: pLng,
         completedCoordinates: [
           [userLng, userLat],
           [pLng, pLat],
@@ -104,49 +143,68 @@ class RouteProgressTracker {
         remainingCoordinates: [
           [pLng, pLat],
         ],
+        roadConnectorCoordinates: dist > connectorShowThresholdMeters
+            ? [
+                [userLng, userLat],
+                [pLng, pLat],
+              ]
+            : const [],
         forwardBearingDeg: computeBearing(userLat, userLng, pLat, pLng),
         remainingDistanceMeters: dist,
         traveledOnRouteMeters: 0.0,
         distanceOffRouteMeters: dist,
         progressFraction: dist <= arrivalThresholdMeters ? 1.0 : 0.0,
+        activeSegmentIndex: 0,
         isArrived: dist <= arrivalThresholdMeters,
+        isOffRoute: dist > rerouteThresholdMeters,
       );
     }
 
-    // Find closest projection across all segments of the route
-    int bestSegIndex = 0;
-    double bestT = 0.0;
-    double bestDistM = double.infinity;
-    double bestProjLat = routeCoords.first[1];
-    double bestProjLng = routeCoords.first[0];
+    final int maxSeg = routeCoords.length - 2;
+    final int clampedMin = (minSegmentIndex ?? 0).clamp(0, maxSeg);
 
-    for (int i = 0; i < routeCoords.length - 1; i++) {
-      final aLng = routeCoords[i][0];
-      final aLat = routeCoords[i][1];
-      final bLng = routeCoords[i + 1][0];
-      final bLat = routeCoords[i + 1][1];
+    // 1. Search forward-biased window first so loops / out-and-backs stay monotonic
+    final forwardMatch = _findBestSegment(
+      routeCoords: routeCoords,
+      userLat: userLat,
+      userLng: userLng,
+      startIndex: clampedMin,
+      endIndex: maxSeg,
+    );
 
-      final proj = _projectOntoSegment(
-        userLat,
-        userLng,
-        aLat,
-        aLng,
-        bLat,
-        bLng,
+    // 2. If user is far from the forward window, fall back to full route scan
+    _BestSegmentMatch match = forwardMatch;
+    if (clampedMin > 0 && forwardMatch.distanceMeters > snapThresholdMeters) {
+      final globalMatch = _findBestSegment(
+        routeCoords: routeCoords,
+        userLat: userLat,
+        userLng: userLng,
+        startIndex: 0,
+        endIndex: maxSeg,
       );
-
-      if (proj.distanceMeters < bestDistM) {
-        bestDistM = proj.distanceMeters;
-        bestSegIndex = i;
-        bestT = proj.t;
-        bestProjLat = proj.lat;
-        bestProjLng = proj.lng;
+      if (globalMatch.distanceMeters + 12.0 < forwardMatch.distanceMeters) {
+        match = globalMatch;
       }
     }
+
+    final int bestSegIndex = match.segmentIndex;
+    final double bestT = match.t;
+    final double bestDistM = match.distanceMeters;
+    final double bestProjLat = match.lat;
+    final double bestProjLng = match.lng;
 
     final bool shouldSnap = bestDistM <= snapThresholdMeters;
     final double anchorLat = shouldSnap ? bestProjLat : userLat;
     final double anchorLng = shouldSnap ? bestProjLng : userLng;
+
+    // Build road-connector bridge when offset from the road centerline
+    final List<List<double>> roadConnector =
+        bestDistM > connectorShowThresholdMeters
+            ? [
+                [userLng, userLat],
+                [bestProjLng, bestProjLat],
+              ]
+            : const [];
 
     // Build passed/behind coordinates: route start -> bestSegIndex -> split point
     final List<List<double>> completed = [];
@@ -188,20 +246,71 @@ class RouteProgressTracker {
     final destLng = routeCoords.last[0];
     final destLat = routeCoords.last[1];
     final distToDest = haversineMeters(userLat, userLng, destLat, destLng);
-    final bool arrived =
-        remainingM <= arrivalThresholdMeters || distToDest <= arrivalThresholdMeters;
+    final bool arrived = remainingM <= arrivalThresholdMeters ||
+        distToDest <= arrivalThresholdMeters;
 
     return RouteProgressSnapshot(
       snappedLat: anchorLat,
       snappedLng: anchorLng,
+      roadLat: bestProjLat,
+      roadLng: bestProjLng,
       completedCoordinates: completed,
       remainingCoordinates: remaining,
+      roadConnectorCoordinates: roadConnector,
       forwardBearingDeg: forwardBearing,
       remainingDistanceMeters: arrived ? 0.0 : remainingM,
       traveledOnRouteMeters: traveledM,
       distanceOffRouteMeters: bestDistM,
       progressFraction: arrived ? 1.0 : progress,
+      activeSegmentIndex: bestSegIndex,
       isArrived: arrived,
+      isOffRoute: !arrived && bestDistM > rerouteThresholdMeters,
+    );
+  }
+
+  static _BestSegmentMatch _findBestSegment({
+    required List<List<double>> routeCoords,
+    required double userLat,
+    required double userLng,
+    required int startIndex,
+    required int endIndex,
+  }) {
+    int bestSegIndex = startIndex;
+    double bestT = 0.0;
+    double bestDistM = double.infinity;
+    double bestProjLat = routeCoords[startIndex][1];
+    double bestProjLng = routeCoords[startIndex][0];
+
+    for (int i = startIndex; i <= endIndex; i++) {
+      final aLng = routeCoords[i][0];
+      final aLat = routeCoords[i][1];
+      final bLng = routeCoords[i + 1][0];
+      final bLat = routeCoords[i + 1][1];
+
+      final proj = _projectOntoSegment(
+        userLat,
+        userLng,
+        aLat,
+        aLng,
+        bLat,
+        bLng,
+      );
+
+      if (proj.distanceMeters < bestDistM) {
+        bestDistM = proj.distanceMeters;
+        bestSegIndex = i;
+        bestT = proj.t;
+        bestProjLat = proj.lat;
+        bestProjLng = proj.lng;
+      }
+    }
+
+    return _BestSegmentMatch(
+      segmentIndex: bestSegIndex,
+      t: bestT,
+      distanceMeters: bestDistM,
+      lat: bestProjLat,
+      lng: bestProjLng,
     );
   }
 
@@ -280,7 +389,6 @@ class RouteProgressTracker {
 
     double t = 0.0;
     if (abLenSq > 1e-9) {
-      // Point P is at (0, 0), so AP = (-ax, -ay)
       t = ((-ax) * abx + (-ay) * aby) / abLenSq;
       t = t.clamp(0.0, 1.0);
     }
@@ -329,7 +437,8 @@ class RouteProgressTracker {
             math.cos(lat2 * math.pi / 180.0) *
             sinLon *
             sinLon;
-    final c = 2.0 * math.atan2(math.sqrt(a), math.sqrt((1.0 - a).clamp(0.0, 1.0)));
+    final c =
+        2.0 * math.atan2(math.sqrt(a), math.sqrt((1.0 - a).clamp(0.0, 1.0)));
     return r * c;
   }
 
@@ -351,6 +460,14 @@ class RouteProgressTracker {
     return _normalizeBearing(theta * 180.0 / math.pi);
   }
 
+  /// Shortest-arc angular interpolation across 0°/360° wraparound.
+  static double lerpBearing(double fromDeg, double toDeg, double t) {
+    final a = _normalizeBearing(fromDeg);
+    final b = _normalizeBearing(toDeg);
+    double diff = ((b - a + 540.0) % 360.0) - 180.0;
+    return _normalizeBearing(a + diff * t.clamp(0.0, 1.0));
+  }
+
   static double _normalizeBearing(double deg) {
     final mod = deg % 360.0;
     return mod < 0 ? mod + 360.0 : mod;
@@ -368,5 +485,21 @@ class _SegmentProjection {
     required this.lng,
     required this.t,
     required this.distanceMeters,
+  });
+}
+
+class _BestSegmentMatch {
+  final int segmentIndex;
+  final double t;
+  final double distanceMeters;
+  final double lat;
+  final double lng;
+
+  const _BestSegmentMatch({
+    required this.segmentIndex,
+    required this.t,
+    required this.distanceMeters,
+    required this.lat,
+    required this.lng,
   });
 }

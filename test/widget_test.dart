@@ -136,7 +136,7 @@ void main() {
       await tester.tap(find.byIcon(Icons.add_rounded));
       await tester.pumpAndSettle();
 
-      // Verify Running Start Screen is displayed with Mapbox view and metrics
+      // Verify Running Start Screen is displayed with Google Maps view and metrics
       expect(find.byType(RunningStartScreen), findsOneWidget);
       expect(find.text('Range (km)'), findsOneWidget);
       expect(find.text('Steps'), findsOneWidget);
@@ -482,27 +482,12 @@ void main() {
   );
 
   testWidgets(
-    'RunningStartScreen loads Mapbox token from env, toggles map style, and handles live location controls',
+    'RunningStartScreen loads GoogleMapsConfig, custom dark dusk style, and handles live tracking controls',
     (WidgetTester tester) async {
-      // 1. Verify token retrieval matches the provided default public token and custom style
-      expect(
-        MapboxConfig.accessToken,
-        MapboxConfig.defaultPublicToken,
-      );
-      expect(
-        MapboxConfig.getTileUrl(),
-        contains(
-          'api.mapbox.com/styles/v1/revivalstep/cmwly8jvm003c01sd1ryagazd',
-        ),
-      );
-      expect(
-        MapboxConfig.getTileUrl(styleId: MapboxConfig.satelliteStyle),
-        contains('api.mapbox.com/styles/v1/mapbox/satellite-streets-v12'),
-      );
-      expect(
-        MapboxConfig.getTileUrl(styleId: MapboxConfig.darkStyle),
-        contains('api.mapbox.com/styles/v1/mapbox/dark-v11'),
-      );
+      // 1. Verify GoogleMapsConfig exposes dark dusk JSON style and valid defaults
+      expect(GoogleMapsConfig.darkDuskMapStyle, contains('"elementType": "geometry"'));
+      expect(GoogleMapsConfig.darkDuskMapStyle, contains('#111827'));
+      expect(GoogleMapsConfig.navigationZoom, greaterThan(GoogleMapsConfig.overviewZoom));
 
       // 2. Pump RunningStartScreen
       await tester.pumpWidget(const MaterialApp(home: RunningStartScreen()));

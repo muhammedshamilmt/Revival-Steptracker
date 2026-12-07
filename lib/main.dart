@@ -1,8 +1,6 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 import 'screens/onboarding_screen.dart';
 import 'steps/steps.dart';
 import 'theme/theme.dart';
@@ -20,23 +18,11 @@ Future<void> main() async {
     appStepController.init();
   } catch (_) {}
 
-  // Load environment variables (.env) safely
+  // Load environment variables (.env) safely (includes GOOGLE_MAPS_API_KEY)
   try {
     await dotenv.load(fileName: ".env");
   } catch (_) {
     // Graceful fallback if .env is missing or in tests
-  }
-
-  // Configure Mapbox Token from --dart-define=MAPBOX_TOKEN or .env
-  const defineToken = String.fromEnvironment('MAPBOX_TOKEN');
-  final envToken = dotenv.env['MAPBOX_ACCESS_TOKEN'] ?? dotenv.env['MAPBOX_TOKEN'] ?? '';
-  final token = defineToken.isNotEmpty ? defineToken : envToken;
-
-  final isTesting = !const bool.fromEnvironment('dart.vm.product') &&
-      Platform.environment.containsKey('FLUTTER_TEST');
-
-  if (token.isNotEmpty && !isTesting) {
-    MapboxOptions.setAccessToken(token);
   }
 
   // Set system UI overlay style to dark with transparent bars

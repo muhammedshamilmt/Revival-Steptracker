@@ -1,8 +1,8 @@
+import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
-import 'package:latlong2/latlong.dart';
-import '../../../services/mapbox_config.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
+import '../../../services/google_maps_config.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_typography.dart';
 import '../data/models/prayer_walk.dart';
@@ -26,6 +26,7 @@ class WalkSummaryScreen extends StatefulWidget {
 
 class _WalkSummaryScreenState extends State<WalkSummaryScreen> {
   final PrayerWalkRepository _repository = PrayerWalkRepository();
+  GoogleMapController? _mapController;
   List<LatLng> _routeCoordinates = [];
   List<WalkSegment> _segments = [];
   bool _isLoading = true;
@@ -36,17 +37,55 @@ class _WalkSummaryScreenState extends State<WalkSummaryScreen> {
     _loadWalkDetails();
   }
 
+  @override
+  void dispose() {
+    _mapController?.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadWalkDetails() async {
     final locations = await _repository.getLocations(widget.walk.id);
     final segments = await _repository.getSegments(widget.walk.id);
 
     if (mounted) {
       setState(() {
-        _routeCoordinates = locations.map((l) => LatLng(l.latitude, l.longitude)).toList();
+        _routeCoordinates =
+            locations.map((l) => LatLng(l.latitude, l.longitude)).toList();
         _segments = segments;
         _isLoading = false;
       });
+      _fitRouteBounds();
     }
+  }
+
+  void _fitRouteBounds() {
+    if (_mapController == null || _routeCoordinates.length < 2) return;
+
+    double south = _routeCoordinates.first.latitude;
+    double north = _routeCoordinates.first.latitude;
+    double west = _routeCoordinates.first.longitude;
+    double east = _routeCoordinates.first.longitude;
+
+    for (final pt in _routeCoordinates) {
+      south = math.min(south, pt.latitude);
+      north = math.max(north, pt.latitude);
+      west = math.min(west, pt.longitude);
+      east = math.max(east, pt.longitude);
+    }
+
+    if ((north - south).abs() < 0.0002 && (east - west).abs() < 0.0002) {
+      return;
+    }
+
+    _mapController!.animateCamera(
+      CameraUpdate.newLatLngBounds(
+        LatLngBounds(
+          southwest: LatLng(south, west),
+          northeast: LatLng(north, east),
+        ),
+        48.0,
+      ),
+    );
   }
 
   String _formatDuration(int seconds) {
@@ -73,7 +112,50 @@ class _WalkSummaryScreenState extends State<WalkSummaryScreen> {
     final walk = widget.walk;
     final initialCenter = _routeCoordinates.isNotEmpty
         ? _routeCoordinates.first
-        : const LatLng(MapboxConfig.defaultLat, MapboxConfig.defaultLng);
+        : const LatLng(
+            GoogleMapsConfig.defaultLat,
+            GoogleMapsConfig.defaultLng,
+          );
+
+    final polylines = <Polyline>{};
+    if (_routeCoordinates.length >= 2) {
+      polylines.add(
+        Polyline(
+          polylineId: const PolylineId('summary_core'),
+          points: _routeCoordinates,
+          width: 5,
+          color: AppColors.primary,
+          startCap: Cap.roundCap,
+          endCap: Cap.roundCap,
+          jointType: JointType.round,
+          zIndex: 2,
+        ),
+      );
+    }
+
+    final markers = <Marker>{};
+    if (_routeCoordinates.isNotEmpty) {
+      markers.add(
+        Marker(
+          markerId: const MarkerId('walk_start'),
+          position: _routeCoordinates.first,
+          icon:
+              BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueGreen),
+          infoWindow: const InfoWindow(title: 'Start'),
+        ),
+      );
+      if (_routeCoordinates.length > 1) {
+        markers.add(
+          Marker(
+            markerId: const MarkerId('walk_finish'),
+            position: _routeCoordinates.last,
+            icon: BitmapDescriptor.defaultMarkerWithHue(
+                BitmapDescriptor.hueOrange),
+            infoWindow: const InfoWindow(title: 'Finish'),
+          ),
+        );
+      }
+    }
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -91,13 +173,15 @@ class _WalkSummaryScreenState extends State<WalkSummaryScreen> {
         centerTitle: true,
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+          ? const Center(
+              child: CircularProgressIndicator(color: AppColors.primary),
+            )
           : SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Map Route Preview
+                  // Google Maps Route Preview
                   ClipRRect(
                     borderRadius: BorderRadius.circular(20),
                     child: Container(
@@ -108,51 +192,32 @@ class _WalkSummaryScreenState extends State<WalkSummaryScreen> {
                       ),
                       child: Stack(
                         children: [
-                          FlutterMap(
-                            options: MapOptions(
-                              initialCenter: initialCenter,
-                              initialZoom: 15.0,
-                              interactionOptions: const InteractionOptions(
-                                flags: InteractiveFlag.pinchZoom | InteractiveFlag.drag,
-                              ),
+                          GoogleMap(
+                            initialCameraPosition: CameraPosition(
+                              target: initialCenter,
+                              zoom: 15.0,
                             ),
-                            children: [
-                              TileLayer(
-                                urlTemplate: MapboxConfig.getTileUrl(styleId: MapboxConfig.customStyle),
-                                additionalOptions: {
-                                  'accessToken': MapboxConfig.accessToken,
-                                },
-                              ),
-                              if (_routeCoordinates.isNotEmpty)
-                                PolylineLayer(
-                                  polylines: [
-                                    Polyline(
-                                      points: _routeCoordinates,
-                                      strokeWidth: 4.5,
-                                      color: AppColors.primary,
-                                    ),
-                                  ],
-                                ),
-                              if (_routeCoordinates.isNotEmpty)
-                                MarkerLayer(
-                                  markers: [
-                                    Marker(
-                                      point: _routeCoordinates.first,
-                                      child: const Icon(Icons.trip_origin, color: Colors.green, size: 24),
-                                    ),
-                                    Marker(
-                                      point: _routeCoordinates.last,
-                                      child: const Icon(Icons.location_on, color: AppColors.primary, size: 28),
-                                    ),
-                                  ],
-                                ),
-                            ],
+                            buildingsEnabled: true,
+                            compassEnabled: false,
+                            mapToolbarEnabled: false,
+                            zoomControlsEnabled: false,
+                            myLocationEnabled: false,
+                            myLocationButtonEnabled: false,
+                            polylines: polylines,
+                            markers: markers,
+                            onMapCreated: (controller) {
+                              _mapController = controller;
+                              _fitRouteBounds();
+                            },
                           ),
                           Positioned(
                             top: 12,
                             right: 12,
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
                               decoration: BoxDecoration(
                                 color: Colors.black.withValues(alpha: 0.7),
                                 borderRadius: BorderRadius.circular(12),
@@ -162,15 +227,23 @@ class _WalkSummaryScreenState extends State<WalkSummaryScreen> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Icon(
-                                    walk.isSynced ? Icons.cloud_done : Icons.cloud_off,
+                                    walk.isSynced
+                                        ? Icons.cloud_done
+                                        : Icons.cloud_off,
                                     size: 14,
-                                    color: walk.isSynced ? Colors.greenAccent : AppColors.textMuted,
+                                    color: walk.isSynced
+                                        ? Colors.greenAccent
+                                        : AppColors.textMuted,
                                   ),
                                   const SizedBox(width: 6),
                                   Text(
-                                    walk.isSynced ? 'Synced to Cloud' : 'Saved Locally',
+                                    walk.isSynced
+                                        ? 'Synced to Cloud'
+                                        : 'Saved Locally',
                                     style: AppTypography.bodySmall.copyWith(
-                                      color: walk.isSynced ? Colors.greenAccent : AppColors.textMuted,
+                                      color: walk.isSynced
+                                          ? Colors.greenAccent
+                                          : AppColors.textMuted,
                                       fontSize: 11,
                                     ),
                                   ),
@@ -255,27 +328,43 @@ class _WalkSummaryScreenState extends State<WalkSummaryScreen> {
                           ),
                         ),
                         const SizedBox(height: 10),
-                        _buildIntegrityRow('Authoritative Pedometer', walk.platform == 'iOS' ? 'Apple CMPedometer' : 'Android TYPE_STEP_COUNTER'),
-                        _buildIntegrityRow('GPS Route Distance', '${walk.distanceMeters.toStringAsFixed(1)} m'),
-                        _buildIntegrityRow('Step Length (Est.)', '${walk.estimatedStepLengthMeters.toStringAsFixed(2)} m/step'),
-                        _buildIntegrityRow('Tracking Intervals', '${_segments.isEmpty ? 1 : _segments.length} segment(s) recorded'),
+                        _buildIntegrityRow(
+                          'Authoritative Pedometer',
+                          walk.platform == 'iOS'
+                              ? 'Apple CMPedometer'
+                              : 'Android TYPE_STEP_COUNTER',
+                        ),
+                        _buildIntegrityRow(
+                          'GPS Route Distance',
+                          '${walk.distanceMeters.toStringAsFixed(1)} m',
+                        ),
+                        _buildIntegrityRow(
+                          'Step Length (Est.)',
+                          '${walk.estimatedStepLengthMeters.toStringAsFixed(2)} m/step',
+                        ),
+                        _buildIntegrityRow(
+                          'Tracking Intervals',
+                          '${_segments.isEmpty ? 1 : _segments.length} segment(s) recorded',
+                        ),
                       ],
                     ),
                   ),
 
                   const SizedBox(height: 32),
 
-                  // Done Button
                   ElevatedButton(
                     onPressed: () => Navigator.of(context).pop(),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primary,
                       padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
                     ),
                     child: Text(
                       'Done',
-                      style: AppTypography.button.copyWith(color: Colors.white, fontSize: 16),
+                      style: AppTypography.button
+                          .copyWith(color: Colors.white, fontSize: 16),
                     ),
                   ),
                   const SizedBox(height: 20),
@@ -325,7 +414,8 @@ class _WalkSummaryScreenState extends State<WalkSummaryScreen> {
           ),
           Text(
             unit,
-            style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+            style:
+                AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
           ),
         ],
       ),
@@ -338,8 +428,17 @@ class _WalkSummaryScreenState extends State<WalkSummaryScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
-          Text(value, style: AppTypography.bodySmall.copyWith(color: AppColors.textPrimary, fontWeight: FontWeight.w600)),
+          Text(
+            label,
+            style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted),
+          ),
+          Text(
+            value,
+            style: AppTypography.bodySmall.copyWith(
+              color: AppColors.textPrimary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ],
       ),
     );

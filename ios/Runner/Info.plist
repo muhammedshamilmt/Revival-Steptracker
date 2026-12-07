@@ -48,9 +48,11 @@
 		</dict>
 	</dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Revivalstep Tracker requires your location to display your running path and track activity metrics on the Mapbox map.</string>
+	<string>Revivalstep Tracker requires your location to display your running path and track activity metrics on Google Maps.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>Revivalstep Tracker requires location access to record your running workouts continuously.</string>
+	<key>GMSApiKey</key>
+	<string>$(GOOGLE_MAPS_IOS_API_KEY)</string>
 	<key>NSMotionUsageDescription</key>
 	<string>RevivalStep Tracker requires motion and pedometer access to accurately count your steps during your prayer walk.</string>
 	<key>UIBackgroundModes</key>

@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:latlong2/latlong.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 import '../data/models/prayer_walk.dart';
 import '../data/repositories/prayer_walk_repository.dart';
 import '../services/walk_session_service.dart';
@@ -22,6 +22,9 @@ class PrayerWalkProvider extends ChangeNotifier {
 
   final List<LatLng> _liveRoutePoints = [];
   List<LatLng> get liveRoutePoints => List.unmodifiable(_liveRoutePoints);
+
+  double _currentHeading = 0.0;
+  double get currentHeading => _currentHeading;
 
   bool _isLoading = false;
   bool get isLoading => _isLoading;
@@ -54,6 +57,9 @@ class PrayerWalkProvider extends ChangeNotifier {
 
     _gpsSubscription = _sessionService.gpsService.gpsStream.listen((gps) {
       _liveRoutePoints.add(gps.position);
+      if (gps.heading != null) {
+        _currentHeading = gps.heading!;
+      }
       notifyListeners();
     });
 

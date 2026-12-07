@@ -2,35 +2,85 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
+import '../theme/app_colors.dart';
 
-/// Holds both raw premultiplied RGBA bytes (for Mapbox `MbxImage` / `addStyleImage`)
-/// and encoded PNG bytes (for Mapbox `LocationPuck2D`).
+/// Holds both raw premultiplied RGBA bytes and encoded PNG bytes for high-DPI
+/// navigation map sprites, plus lazy conversion to Google Maps [BitmapDescriptor].
 class RenderedMapSprite {
   final int width;
   final int height;
   final Uint8List rgbaBytes;
   final Uint8List pngBytes;
+  final double pixelRatio;
 
   const RenderedMapSprite({
     required this.width,
     required this.height,
     required this.rgbaBytes,
     required this.pngBytes,
+    this.pixelRatio = 3.0,
   });
+
+  BitmapDescriptor toBitmapDescriptor() {
+    return BitmapDescriptor.bytes(pngBytes, imagePixelRatio: pixelRatio);
+  }
 }
 
-/// Generates crisp high-DPI navigation map icons matching the forward-navigation style:
-/// - 3D faceted orange-red directional arrow with bright white rim & drop shadow
-/// - Glowing orange-red teardrop destination pin with white outline & flag icon
+/// Generates crisp, clean Google Maps-style navigation icons using the app's
+/// primary theme red (`AppColors.primary` / `#FF0050`) with no heavy blur or spread:
+/// - Clean white circular navigation puck with a flat theme-red directional arrow
+/// - Clean theme-red teardrop destination pin with crisp white border & flag icon
+/// - Clean theme-red route anchor dot with crisp white border ring
 class NavMapIcons {
   static RenderedMapSprite? _cachedArrow;
   static RenderedMapSprite? _cachedDestPin;
+  static RenderedMapSprite? _cachedDestDot;
+  static RenderedMapSprite? _cachedNotePin;
 
-  /// Renders the orange-red directional navigation arrow pointing UP (0° North).
+  static BitmapDescriptor? _cachedArrowDescriptor;
+  static BitmapDescriptor? _cachedDestPinDescriptor;
+  static BitmapDescriptor? _cachedDestDotDescriptor;
+  static BitmapDescriptor? _cachedNotePinDescriptor;
+
+  /// Returns a cached Google Maps [BitmapDescriptor] for the navigation arrow.
+  static Future<BitmapDescriptor> getNavigationArrowDescriptor() async {
+    if (_cachedArrowDescriptor != null) return _cachedArrowDescriptor!;
+    final sprite = await getNavigationArrow();
+    _cachedArrowDescriptor = sprite.toBitmapDescriptor();
+    return _cachedArrowDescriptor!;
+  }
+
+  /// Returns a cached Google Maps [BitmapDescriptor] for the teardrop destination pin.
+  static Future<BitmapDescriptor> getDestinationPinDescriptor() async {
+    if (_cachedDestPinDescriptor != null) return _cachedDestPinDescriptor!;
+    final sprite = await getDestinationPin();
+    _cachedDestPinDescriptor = sprite.toBitmapDescriptor();
+    return _cachedDestPinDescriptor!;
+  }
+
+  /// Returns a cached Google Maps [BitmapDescriptor] for the route endpoint dot.
+  static Future<BitmapDescriptor> getDestinationDotDescriptor() async {
+    if (_cachedDestDotDescriptor != null) return _cachedDestDotDescriptor!;
+    final sprite = await getDestinationDot();
+    _cachedDestDotDescriptor = sprite.toBitmapDescriptor();
+    return _cachedDestDotDescriptor!;
+  }
+
+  /// Returns a cached Google Maps [BitmapDescriptor] for pinned walk note markers.
+  static Future<BitmapDescriptor> getNotePinDescriptor() async {
+    if (_cachedNotePinDescriptor != null) return _cachedNotePinDescriptor!;
+    final sprite = await getNotePin();
+    _cachedNotePinDescriptor = sprite.toBitmapDescriptor();
+    return _cachedNotePinDescriptor!;
+  }
+
+  /// Renders a clean Google Maps-style circular navigation puck (120x120 @ 3x = 40pt)
+  /// with a flat theme-red directional arrow pointing UP (0° North).
   static Future<RenderedMapSprite> getNavigationArrow() async {
     if (_cachedArrow != null) return _cachedArrow!;
 
-    const int size = 144; // 48pt @ 3x
+    const int size = 120; // 40pt @ 3x
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(
       recorder,
@@ -38,93 +88,46 @@ class NavMapIcons {
     );
 
     const cx = size / 2.0;
-    const tipY = 20.0;
-    const wingY = 114.0;
-    const notchY = 92.0;
-    const wingSpread = 42.0;
+    const cy = size / 2.0;
+    const puckRadius = 40.0;
 
-    // 1. Soft warm outer glow beneath arrow
-    final glowPaint = Paint()
-      ..color = const Color(0x55FF5500)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14.0);
-    canvas.drawCircle(const Offset(cx, 74.0), 34.0, glowPaint);
-
-    // 2. Full arrow silhouette path
-    final arrowPath = Path()
-      ..moveTo(cx, tipY)
-      ..lineTo(cx + wingSpread, wingY)
-      ..quadraticBezierTo(cx + wingSpread * 0.45, notchY + 6, cx, notchY)
-      ..quadraticBezierTo(cx - wingSpread * 0.45, notchY + 6, cx - wingSpread, wingY)
-      ..close();
-
-    // 3. Soft dark drop shadow for 3D lift over roads
-    final shadowPaint = Paint()
-      ..color = const Color(0xAA000000)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6.0);
-    canvas.save();
-    canvas.translate(0, 5);
-    canvas.drawPath(arrowPath, shadowPaint);
-    canvas.restore();
-
-    // 4. Left bright facet (orange highlight)
-    final leftFacet = Path()
-      ..moveTo(cx, tipY)
-      ..lineTo(cx, notchY)
-      ..quadraticBezierTo(cx - wingSpread * 0.45, notchY + 6, cx - wingSpread, wingY)
-      ..close();
-
-    final leftPaint = Paint()
-      ..shader = ui.Gradient.linear(
-        const Offset(cx, tipY),
-        const Offset(cx - wingSpread, wingY),
-        const [Color(0xFFFF7D29), Color(0xFFFF5514)],
-      )
-      ..style = PaintingStyle.fill;
-    canvas.drawPath(leftFacet, leftPaint);
-
-    // 5. Right deeper facet (burnt orange-red for 3D crease depth)
-    final rightFacet = Path()
-      ..moveTo(cx, tipY)
-      ..lineTo(cx + wingSpread, wingY)
-      ..quadraticBezierTo(cx + wingSpread * 0.45, notchY + 6, cx, notchY)
-      ..close();
-
-    final rightPaint = Paint()
-      ..shader = ui.Gradient.linear(
-        const Offset(cx, tipY),
-        const Offset(cx + wingSpread, wingY),
-        const [Color(0xFFF04810), Color(0xFFD62D0C)],
-      )
-      ..style = PaintingStyle.fill;
-    canvas.drawPath(rightFacet, rightPaint);
-
-    // 6. Subtle center spine highlight
-    final spinePaint = Paint()
-      ..color = const Color(0x55FFFFFF)
-      ..strokeWidth = 1.8
-      ..style = PaintingStyle.stroke;
-    canvas.drawLine(const Offset(cx, tipY + 4), const Offset(cx, notchY - 2), spinePaint);
-
-    // 7. Crisp bright white rim border (matching reference arrow outline)
-    final borderPaint = Paint()
+    // 1. Crisp white circular puck background
+    final puckFill = Paint()
       ..color = Colors.white
-      ..strokeWidth = 4.2
-      ..strokeJoin = StrokeJoin.round
-      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.fill;
+    canvas.drawCircle(const Offset(cx, cy), puckRadius, puckFill);
+
+    // 2. Subtle thin dark outline (no blur, no shadow)
+    final puckBorder = Paint()
+      ..color = const Color(0x2E000000)
+      ..strokeWidth = 2.5
       ..style = PaintingStyle.stroke;
-    canvas.drawPath(arrowPath, borderPaint);
+    canvas.drawCircle(const Offset(cx, cy), puckRadius, puckBorder);
+
+    // 3. Simple flat Google-style directional arrow centered inside, pointing UP
+    final arrowPath = Path()
+      ..moveTo(cx, cy - 23.0) // Top tip
+      ..lineTo(cx + 18.0, cy + 17.0) // Bottom right wing
+      ..lineTo(cx, cy + 9.0) // Center notch
+      ..lineTo(cx - 18.0, cy + 17.0) // Bottom left wing
+      ..close();
+
+    final arrowPaint = Paint()
+      ..color = AppColors.primary
+      ..style = PaintingStyle.fill;
+    canvas.drawPath(arrowPath, arrowPaint);
 
     final sprite = await _finishSprite(recorder, size, size);
     _cachedArrow = sprite;
     return sprite;
   }
 
-  /// Renders the glowing orange-red teardrop destination pin (anchor = BOTTOM).
+  /// Renders a clean theme-red teardrop destination pin (anchor = BOTTOM).
   static Future<RenderedMapSprite> getDestinationPin() async {
     if (_cachedDestPin != null) return _cachedDestPin!;
 
-    const int width = 120; // 40pt @ 3x
-    const int height = 144; // 48pt @ 3x
+    const int width = 108; // 36pt @ 3x
+    const int height = 132; // 44pt @ 3x
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(
       recorder,
@@ -132,83 +135,152 @@ class NavMapIcons {
     );
 
     const cx = width / 2.0;
-    const headCy = 52.0;
-    const radius = 34.0;
-    const tipY = 126.0;
+    const headCy = 46.0;
+    const radius = 32.0;
+    const tipY = 120.0;
 
-    // 1. Warm radial glow behind pin
-    final glowPaint = Paint()
-      ..color = const Color(0x66FF5500)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14.0);
-    canvas.drawCircle(const Offset(cx, headCy + 8), 36.0, glowPaint);
-
-    // 2. Teardrop silhouette path
     final pinPath = Path();
     pinPath.addArc(
       Rect.fromCircle(center: const Offset(cx, headCy), radius: radius),
       math.pi * 0.80,
       math.pi * 1.40,
     );
-    pinPath.quadraticBezierTo(cx + radius * 0.65, headCy + radius * 1.15, cx, tipY);
-    pinPath.quadraticBezierTo(cx - radius * 0.65, headCy + radius * 1.15,
-        cx + radius * math.cos(math.pi * 0.80), headCy + radius * math.sin(math.pi * 0.80));
+    pinPath.quadraticBezierTo(
+      cx + radius * 0.65,
+      headCy + radius * 1.15,
+      cx,
+      tipY,
+    );
+    pinPath.quadraticBezierTo(
+      cx - radius * 0.65,
+      headCy + radius * 1.15,
+      cx + radius * math.cos(math.pi * 0.80),
+      headCy + radius * math.sin(math.pi * 0.80),
+    );
     pinPath.close();
 
-    // 3. Drop shadow
-    final shadowPaint = Paint()
-      ..color = const Color(0x99000000)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5.0);
-    canvas.save();
-    canvas.translate(0, 4);
-    canvas.drawPath(pinPath, shadowPaint);
-    canvas.restore();
-
-    // 4. Vivid orange-to-red gradient fill
+    // Solid theme-red fill (no blur/glow)
     final fillPaint = Paint()
-      ..shader = ui.Gradient.linear(
-        const Offset(cx, headCy - radius),
-        const Offset(cx, tipY),
-        const [Color(0xFFFF7A1A), Color(0xFFFF4518), Color(0xFFE62020)],
-        const [0.0, 0.55, 1.0],
-      )
+      ..color = AppColors.primary
       ..style = PaintingStyle.fill;
     canvas.drawPath(pinPath, fillPaint);
 
-    // 5. Crisp white outline
+    // Crisp white outline
     final strokePaint = Paint()
       ..color = Colors.white
-      ..strokeWidth = 3.6
+      ..strokeWidth = 3.5
       ..style = PaintingStyle.stroke;
     canvas.drawPath(pinPath, strokePaint);
 
-    // 6. Clean white flag icon inside teardrop head
+    // Clean white flag icon inside teardrop head
     final flagPaint = Paint()
       ..color = Colors.white
       ..style = PaintingStyle.fill;
     final polePaint = Paint()
       ..color = Colors.white
-      ..strokeWidth = 3.8
+      ..strokeWidth = 3.5
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
 
-    // Flag pole
     canvas.drawLine(
-      const Offset(cx - 10, headCy - 13),
-      const Offset(cx - 10, headCy + 15),
+      const Offset(cx - 9, headCy - 12),
+      const Offset(cx - 9, headCy + 14),
       polePaint,
     );
-    // Waving flag banner
     final flagPath = Path()
-      ..moveTo(cx - 10, headCy - 13)
-      ..lineTo(cx + 14, headCy - 8)
-      ..lineTo(cx + 9, headCy - 1)
-      ..lineTo(cx + 14, headCy + 5)
-      ..lineTo(cx - 10, headCy + 3)
+      ..moveTo(cx - 9, headCy - 12)
+      ..lineTo(cx + 13, headCy - 7)
+      ..lineTo(cx + 8, headCy - 1)
+      ..lineTo(cx + 13, headCy + 5)
+      ..lineTo(cx - 9, headCy + 3)
       ..close();
     canvas.drawPath(flagPath, flagPaint);
 
     final sprite = await _finishSprite(recorder, width, height);
     _cachedDestPin = sprite;
+    return sprite;
+  }
+
+  /// Renders a crisp theme-red route endpoint dot with white border ring (no blur/glow).
+  static Future<RenderedMapSprite> getDestinationDot() async {
+    if (_cachedDestDot != null) return _cachedDestDot!;
+
+    const int size = 60; // 20pt @ 3x
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(
+      recorder,
+      Rect.fromLTWH(0, 0, size.toDouble(), size.toDouble()),
+    );
+
+    const center = Offset(size / 2.0, size / 2.0);
+
+    final fillPaint = Paint()
+      ..color = AppColors.primary
+      ..style = PaintingStyle.fill;
+    canvas.drawCircle(center, 15.0, fillPaint);
+
+    final ringPaint = Paint()
+      ..color = Colors.white
+      ..strokeWidth = 4.5
+      ..style = PaintingStyle.stroke;
+    canvas.drawCircle(center, 15.0, ringPaint);
+
+    final sprite = await _finishSprite(recorder, size, size);
+    _cachedDestDot = sprite;
+    return sprite;
+  }
+
+  /// Renders a crisp 96x96 @ 3x circular note pin (`AppColors.starGold` fill,
+  /// white outer ring, dark note lines).
+  static Future<RenderedMapSprite> getNotePin() async {
+    if (_cachedNotePin != null) return _cachedNotePin!;
+
+    const int size = 96; // 32pt @ 3x
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(
+      recorder,
+      Rect.fromLTWH(0, 0, size.toDouble(), size.toDouble()),
+    );
+
+    const center = Offset(size / 2.0, size / 2.0);
+    const radius = 34.0;
+
+    final fillPaint = Paint()
+      ..color = AppColors.starGold
+      ..style = PaintingStyle.fill;
+    canvas.drawCircle(center, radius, fillPaint);
+
+    final ringPaint = Paint()
+      ..color = Colors.white
+      ..strokeWidth = 5.0
+      ..style = PaintingStyle.stroke;
+    canvas.drawCircle(center, radius, ringPaint);
+
+    // Centered dark document/note lines icon
+    final linePaint = Paint()
+      ..color = const Color(0xFF131D2E)
+      ..strokeWidth = 4.5
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+
+    canvas.drawLine(
+      const Offset(size / 2.0 - 13, size / 2.0 - 9),
+      const Offset(size / 2.0 + 13, size / 2.0 - 9),
+      linePaint,
+    );
+    canvas.drawLine(
+      const Offset(size / 2.0 - 13, size / 2.0),
+      const Offset(size / 2.0 + 13, size / 2.0),
+      linePaint,
+    );
+    canvas.drawLine(
+      const Offset(size / 2.0 - 13, size / 2.0 + 9),
+      const Offset(size / 2.0 + 5, size / 2.0 + 9),
+      linePaint,
+    );
+
+    final sprite = await _finishSprite(recorder, size, size);
+    _cachedNotePin = sprite;
     return sprite;
   }
 
@@ -219,7 +291,9 @@ class NavMapIcons {
   ) async {
     final picture = recorder.endRecording();
     final image = await picture.toImage(width, height);
-    final rawByteData = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+    final rawByteData = await image.toByteData(
+      format: ui.ImageByteFormat.rawRgba,
+    );
     final pngByteData = await image.toByteData(format: ui.ImageByteFormat.png);
     image.dispose();
     picture.dispose();

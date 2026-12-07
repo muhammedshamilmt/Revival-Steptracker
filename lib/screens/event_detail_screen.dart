@@ -1,8 +1,12 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart';
+import '../run/run_models.dart';
+import '../run/run_storage.dart';
 import '../theme/app_colors.dart';
 import '../widgets/bold_rounded_icons.dart';
+import '../widgets/coverage_map_modal.dart';
 import 'event_routine_screen.dart';
 import 'ticket_screen.dart';
 
@@ -471,57 +475,124 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   Widget _buildLocationCard() {
     final locationAddress = _getEventLocation(widget.event.day);
 
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.38),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.16),
-          width: 1.0,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.28),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
+    return GestureDetector(
+      onTap: _openEventCoverageMap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.38),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(
+            color: Colors.white.withValues(alpha: 0.16),
+            width: 1.0,
           ),
-        ],
-      ),
-      child: Row(
-        children: [
-          // Real Map Preview Thumbnail with Centered Pin
-          ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: SizedBox(
-              width: 86,
-              height: 72,
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: Image.network(
-                      'https://images.unsplash.com/photo-1569336415962-a4bd9f69cd83?w=300&auto=format&fit=crop&q=80',
-                      fit: BoxFit.cover,
-                      cacheWidth: 180,
-                      gaplessPlayback: true,
-                      errorBuilder: (context, error, stackTrace) =>
-                          CustomPaint(painter: _MiniMapPainter()),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.28),
+              blurRadius: 18,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            // Real Map Preview Thumbnail with Centered Pin
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: SizedBox(
+                width: 86,
+                height: 72,
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: Image.network(
+                        'https://images.unsplash.com/photo-1569336415962-a4bd9f69cd83?w=300&auto=format&fit=crop&q=80',
+                        fit: BoxFit.cover,
+                        cacheWidth: 180,
+                        gaplessPlayback: true,
+                        errorBuilder: (context, error, stackTrace) =>
+                            CustomPaint(painter: _MiniMapPainter()),
+                      ),
                     ),
+                    // Centered Location Pin Marker matching Image 2
+                    Center(
+                      child: Container(
+                        width: 14,
+                        height: 14,
+                        decoration: BoxDecoration(
+                          color: Colors.black,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 2),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.4),
+                              blurRadius: 4,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            const SizedBox(width: 12),
+
+            // Address + Get Direction pill
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    locationAddress,
+                    style: const TextStyle(
+                      color: Color(0xFFF1F1F5),
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
+                      height: 1.25,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  // Centered Location Pin Marker matching Image 2
-                  Center(
+
+                  const SizedBox(height: 8),
+
+                  // "Get Direction" pill button (opens Event 3D Coverage Map)
+                  GestureDetector(
+                    onTap: _openEventCoverageMap,
                     child: Container(
-                      width: 14,
-                      height: 14,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
                       decoration: BoxDecoration(
-                        color: Colors.black,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 2),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.4),
-                            blurRadius: 4,
-                            offset: const Offset(0, 2),
+                        color: Colors.white.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.20),
+                          width: 0.8,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: const [
+                          Icon(
+                            CupertinoIcons.paperplane_fill,
+                            size: 11,
+                            color: Colors.white,
+                          ),
+                          SizedBox(width: 5),
+                          Text(
+                            'Get Direction',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ],
                       ),
@@ -530,109 +601,31 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                 ],
               ),
             ),
-          ),
 
-          const SizedBox(width: 12),
+            const SizedBox(width: 8),
 
-          // Address + Get Direction pill
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  locationAddress,
-                  style: const TextStyle(
-                    color: Color(0xFFF1F1F5),
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w500,
-                    height: 1.25,
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+            // Globe Action Button
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.20),
+                  width: 1.0,
                 ),
-
-                const SizedBox(height: 8),
-
-                // "Get Direction" pill button
-                GestureDetector(
-                  onTap: () {
-                    HapticFeedback.lightImpact();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          'Opening directions to $locationAddress...',
-                        ),
-                        duration: const Duration(seconds: 2),
-                        behavior: SnackBarBehavior.floating,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        backgroundColor: const Color(0xFF1E202B),
-                      ),
-                    );
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.20),
-                        width: 0.8,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: const [
-                        Icon(
-                          CupertinoIcons.paperplane_fill,
-                          size: 11,
-                          color: Colors.white,
-                        ),
-                        SizedBox(width: 5),
-                        Text(
-                          'Get Direction',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+              ),
+              child: const Center(
+                child: Icon(
+                  CupertinoIcons.globe,
+                  color: Colors.white,
+                  size: 22,
                 ),
-              ],
-            ),
-          ),
-
-          const SizedBox(width: 8),
-
-          // Globe Action Button
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.20),
-                width: 1.0,
               ),
             ),
-            child: const Center(
-              child: Icon(
-                CupertinoIcons.globe,
-                color: Colors.white,
-                size: 22,
-              ),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -660,99 +653,95 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       ),
       child: Column(
         children: [
-              // Row 1: Hosted By
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Hosted By',
-                    style: TextStyle(
-                      color: Color(0xFFD0D1D8),
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-
-                  // Host Pill with Real Photo
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.16),
-                        width: 0.8,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(11),
-                          child: Image.network(
-                            'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=120&auto=format&fit=crop&q=80',
-                            width: 22,
-                            height: 22,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) =>
-                                Container(
-                                  width: 22,
-                                  height: 22,
-                                  color: AppColors.primary,
-                                  child: const Icon(
-                                    Icons.person,
-                                    color: Colors.white,
-                                    size: 14,
-                                  ),
-                                ),
-                          ),
-                        ),
-                        const SizedBox(width: 7),
-                        Text(
-                          host,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 13),
-                child: Container(
-                  height: 0.8,
-                  color: Colors.white.withValues(alpha: 0.08),
+          // Row 1: Hosted By
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Hosted By',
+                style: TextStyle(
+                  color: Color(0xFFD0D1D8),
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
 
-              // Row 2: People Going
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'People Going',
-                    style: TextStyle(
-                      color: Color(0xFFD0D1D8),
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                    ),
+              // Host Pill with Real Photo
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.16),
+                    width: 0.8,
                   ),
-
-                  // Stack of overlapping real attendee avatars
-                  _buildOverlappingRealAvatars(),
-                ],
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(11),
+                      child: Image.network(
+                        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=120&auto=format&fit=crop&q=80',
+                        width: 22,
+                        height: 22,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) => Container(
+                          width: 22,
+                          height: 22,
+                          color: AppColors.primary,
+                          child: const Icon(
+                            Icons.person,
+                            color: Colors.white,
+                            size: 14,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 7),
+                    Text(
+                      host,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
-        );
+
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 13),
+            child: Container(
+              height: 0.8,
+              color: Colors.white.withValues(alpha: 0.08),
+            ),
+          ),
+
+          // Row 2: People Going
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'People Going',
+                style: TextStyle(
+                  color: Color(0xFFD0D1D8),
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+
+              // Stack of overlapping real attendee avatars
+              _buildOverlappingRealAvatars(),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   /// Overlapping Attendee Avatars Stack using Real Photos
@@ -1026,6 +1015,198 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   }
 
   // Dynamic helper generators
+  Future<void> _openEventCoverageMap() async {
+    HapticFeedback.lightImpact();
+    final coverage = _resolveEventCoverage(widget.event);
+    final combinedPrevRoutes = <List<List<double>>>[...coverage.previousRoutes];
+    double totalKm = coverage.distanceKm;
+
+    // Include saved community walks near the event center (strictly excluding private walks)
+    try {
+      final communityWalks = await RunStorage().loadWalkRecords(
+        visibilityFilter: WalkVisibility.community,
+      );
+      for (final walk in communityWalks) {
+        if (walk.coordinates.length < 2) continue;
+        final pt = walk.coordinates.first;
+        final distM = Geolocator.distanceBetween(
+          coverage.lat,
+          coverage.lng,
+          pt[1],
+          pt[0],
+        );
+        if (distM <= 15000.0) {
+          combinedPrevRoutes.add(walk.coordinates);
+          totalKm += walk.distanceKm;
+        }
+      }
+    } catch (_) {}
+
+    if (!mounted) return;
+    final cleanTitle = widget.event.title.replaceAll('\n', ' ');
+    await CoverageMapModal.show(
+      context: context,
+      distanceKm: coverage.distanceKm,
+      totalCoverageKm: totalKm,
+      locationLabel: coverage.shortLocation,
+      centerLat: coverage.lat,
+      centerLng: coverage.lng,
+      coveredCoordinates: coverage.coveredCoordinates,
+      previousRoutes: combinedPrevRoutes,
+      visibility: WalkVisibility.community,
+      notes: coverage.notes,
+      headerBadgeText: 'Event Covered Area · ${totalKm.toStringAsFixed(2)} km',
+      summaryTitle:
+          '${totalKm.toStringAsFixed(2)} km covered in ${coverage.shortLocation}',
+      summarySubtitle: '$cleanTitle · ${coverage.addressSingleLine}',
+    );
+  }
+
+  _EventCoverageData _resolveEventCoverage(EventCardItem event) {
+    final day = event.day;
+    final rawAddress = _getEventLocation(day);
+    final addressSingleLine = rawAddress.replaceAll('\n', ', ');
+    final now = widget.selectedDate;
+
+    late final double defaultLat;
+    late final double defaultLng;
+    late final double defaultKm;
+    late final String shortLocation;
+    late final List<List<double>> defaultLoop;
+    late final List<List<List<double>>> defaultPrev;
+
+    if (day == 14 || day == 24) {
+      defaultLat = 10.0889;
+      defaultLng = 77.0595;
+      defaultKm = 5.20;
+      shortLocation = 'Munnar Town Hall';
+      defaultLoop = const [
+        [77.0578, 10.0875],
+        [77.0604, 10.0882],
+        [77.0620, 10.0901],
+        [77.0602, 10.0916],
+        [77.0575, 10.0903],
+        [77.0578, 10.0875],
+      ];
+      defaultPrev = const [
+        [
+          [77.0558, 10.0910],
+          [77.0574, 10.0920],
+          [77.0581, 10.0933],
+          [77.0562, 10.0928],
+          [77.0558, 10.0910],
+        ],
+      ];
+    } else if (day == 1 || day == 7) {
+      defaultLat = 9.9816;
+      defaultLng = 76.2753;
+      defaultKm = 6.40;
+      shortLocation = 'Marine Drive, Kochi';
+      defaultLoop = const [
+        [76.2742, 9.9788],
+        [76.2750, 9.9825],
+        [76.2768, 9.9852],
+        [76.2778, 9.9814],
+        [76.2762, 9.9784],
+        [76.2742, 9.9788],
+      ];
+      defaultPrev = const [
+        [
+          [76.2738, 9.9756],
+          [76.2749, 9.9776],
+          [76.2766, 9.9772],
+          [76.2753, 9.9752],
+          [76.2738, 9.9756],
+        ],
+      ];
+    } else if (day == 4 || day == 26) {
+      defaultLat = 9.9636;
+      defaultLng = 76.2981;
+      defaultKm = 4.85;
+      shortLocation = 'Panampilly Nagar';
+      defaultLoop = const [
+        [76.2962, 9.9618],
+        [76.2994, 9.9624],
+        [76.3008, 9.9648],
+        [76.2984, 9.9662],
+        [76.2958, 9.9645],
+        [76.2962, 9.9618],
+      ];
+      defaultPrev = const [
+        [
+          [76.2938, 9.9658],
+          [76.2956, 9.9668],
+          [76.2964, 9.9682],
+          [76.2943, 9.9675],
+          [76.2938, 9.9658],
+        ],
+      ];
+    } else {
+      defaultLat = 10.1235;
+      defaultLng = 77.1526;
+      defaultKm = 7.10;
+      shortLocation = 'Echo Ridge, Munnar';
+      defaultLoop = const [
+        [77.1508, 10.1219],
+        [77.1541, 10.1228],
+        [77.1554, 10.1251],
+        [77.1528, 10.1264],
+        [77.1501, 10.1243],
+        [77.1508, 10.1219],
+      ];
+      defaultPrev = const [
+        [
+          [77.1482, 10.1258],
+          [77.1500, 10.1269],
+          [77.1508, 10.1282],
+          [77.1488, 10.1274],
+          [77.1482, 10.1258],
+        ],
+      ];
+    }
+
+    final lat = event.latitude ?? defaultLat;
+    final lng = event.longitude ?? defaultLng;
+    final km = event.coveredDistanceKm ?? defaultKm;
+    final coords = event.coveredCoordinates.isNotEmpty
+        ? event.coveredCoordinates
+        : (event.latitude != null && event.longitude != null
+              ? buildDemoCoverageLoop(lat, lng)
+              : defaultLoop);
+    final prev = event.previousRoutes.isNotEmpty
+        ? event.previousRoutes
+        : defaultPrev;
+
+    final midCoord = coords[coords.length ~/ 2];
+    final notes = [
+      WalkNote(
+        id: 'evt_${day}_1',
+        text: 'Gathering checkpoint · $shortLocation',
+        latitude: coords.first[1],
+        longitude: coords.first[0],
+        timestamp: now,
+      ),
+      WalkNote(
+        id: 'evt_${day}_2',
+        text: 'Community prayer & stride zone',
+        latitude: midCoord[1],
+        longitude: midCoord[0],
+        timestamp: now,
+      ),
+    ];
+
+    return _EventCoverageData(
+      lat: lat,
+      lng: lng,
+      distanceKm: km,
+      shortLocation: shortLocation,
+      addressSingleLine: addressSingleLine,
+      coveredCoordinates: coords,
+      previousRoutes: prev,
+      notes: notes,
+    );
+  }
+
   String _getEventTimeRange(int day) {
     switch (day % 4) {
       case 0:
@@ -1112,6 +1293,28 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       );
     }
   }
+}
+
+class _EventCoverageData {
+  final double lat;
+  final double lng;
+  final double distanceKm;
+  final String shortLocation;
+  final String addressSingleLine;
+  final List<List<double>> coveredCoordinates;
+  final List<List<List<double>>> previousRoutes;
+  final List<WalkNote> notes;
+
+  const _EventCoverageData({
+    required this.lat,
+    required this.lng,
+    required this.distanceKm,
+    required this.shortLocation,
+    required this.addressSingleLine,
+    required this.coveredCoordinates,
+    required this.previousRoutes,
+    required this.notes,
+  });
 }
 
 class _EventAboutDetails {

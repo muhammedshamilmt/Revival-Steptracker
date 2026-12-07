@@ -14,6 +14,11 @@ class EventCardItem {
   final String buttonText;
   final String imageAsset;
   final double tiltAngle; // in radians
+  final double? latitude;
+  final double? longitude;
+  final double? coveredDistanceKm;
+  final List<List<double>> coveredCoordinates;
+  final List<List<List<double>>> previousRoutes;
 
   const EventCardItem({
     required this.day,
@@ -22,6 +27,11 @@ class EventCardItem {
     required this.buttonText,
     required this.imageAsset,
     required this.tiltAngle,
+    this.latitude,
+    this.longitude,
+    this.coveredDistanceKm,
+    this.coveredCoordinates = const [],
+    this.previousRoutes = const [],
   });
 }
 
