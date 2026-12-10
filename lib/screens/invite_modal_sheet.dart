@@ -10,7 +10,7 @@ import '../widgets/bold_rounded_icons.dart';
 /// Shows the 92% height Invite Friends Modal Sheet with smooth slide-up animation & ambient blur
 Future<void> showInviteModal(
   BuildContext context, {
-  String username = 'kannapi',
+  String username = 'Justin',
 }) {
   HapticFeedback.lightImpact();
   return showModalBottomSheet(
@@ -25,7 +25,7 @@ Future<void> showInviteModal(
 /// Pixel-accurate Invite Friends Modal Sheet matching the reference design
 class InviteFriendsModalSheet extends StatefulWidget {
   final String username;
-  const InviteFriendsModalSheet({super.key, this.username = 'kannapi'});
+  const InviteFriendsModalSheet({super.key, this.username = 'Justin'});
 
   @override
   State<InviteFriendsModalSheet> createState() =>
@@ -289,7 +289,9 @@ class _InviteFriendsModalSheetState extends State<InviteFriendsModalSheet>
                                   WidgetSpan(
                                     alignment: PlaceholderAlignment.middle,
                                     child: Padding(
-                                      padding: const EdgeInsets.only(right: 3.0),
+                                      padding: const EdgeInsets.only(
+                                        right: 3.0,
+                                      ),
                                       child: SizedBox(
                                         width: 73,
                                         height: 26,

@@ -15,7 +15,7 @@ class OnboardingScreen extends StatefulWidget {
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final AnimationController _timelineController;
   VideoPlayerController? _videoController;
   bool _isVideoInitialized = false;
@@ -29,6 +29,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
 
     // 6-second timeline controller
     _timelineController = AnimationController(
@@ -47,12 +48,35 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     _initializeVideo();
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final controller = _videoController;
+    if (controller == null || !_isVideoInitialized || _hasNavigated) return;
+    if (state == AppLifecycleState.resumed && !controller.value.isPlaying) {
+      controller.play().catchError((_) {});
+    } else if (state == AppLifecycleState.paused) {
+      controller.pause().catchError((_) {});
+    }
+  }
+
+  void _onVideoControllerUpdate() {
+    final controller = _videoController;
+    if (controller == null || !mounted) return;
+    if (controller.value.isInitialized && !_isVideoInitialized) {
+      setState(() {
+        _isVideoInitialized = true;
+      });
+    }
+  }
+
   Future<void> _initializeVideo() async {
     try {
       final controller = VideoPlayerController.asset(
         'assets/videos/onboarding.mp4',
+        videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
       );
       _videoController = controller;
+      controller.addListener(_onVideoControllerUpdate);
       await controller.initialize();
       if (!mounted) return;
 
@@ -60,7 +84,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
         _isVideoInitialized = true;
       });
 
-      await controller.setLooping(false);
+      await controller.setLooping(true);
       await controller.setVolume(1.0);
       await controller.play();
     } catch (e) {
@@ -97,6 +121,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _videoController?.removeListener(_onVideoControllerUpdate);
     _timelineController.dispose();
     _videoController?.dispose();
     super.dispose();

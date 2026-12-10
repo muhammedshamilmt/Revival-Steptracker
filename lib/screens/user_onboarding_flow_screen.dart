@@ -14,11 +14,7 @@ class HeardOption {
   final String? svgAsset;
   final IconData? icon;
 
-  const HeardOption({
-    required this.label,
-    this.svgAsset,
-    this.icon,
-  });
+  const HeardOption({required this.label, this.svgAsset, this.icon});
 }
 
 /// 4-Step User Onboarding Flow:
@@ -32,7 +28,7 @@ class UserOnboardingFlowScreen extends StatefulWidget {
 
   const UserOnboardingFlowScreen({
     super.key,
-    this.initialVibeName = 'kannapi',
+    this.initialVibeName = 'Justin',
     this.initialAge = '25',
   });
 
@@ -59,34 +55,13 @@ class _UserOnboardingFlowScreenState extends State<UserOnboardingFlowScreen> {
   late final FocusNode _customSourceFocusNode;
 
   final List<HeardOption> _heardOptions = const [
-    HeardOption(
-      label: 'TikTok',
-      svgAsset: 'assets/images/tiktok.svg',
-    ),
-    HeardOption(
-      label: 'Instagram',
-      svgAsset: 'assets/images/instagram.svg',
-    ),
-    HeardOption(
-      label: 'App Store',
-      svgAsset: 'assets/images/appstore.svg',
-    ),
-    HeardOption(
-      label: 'X (Twitter)',
-      svgAsset: 'assets/images/twitter.svg',
-    ),
-    HeardOption(
-      label: 'YouTube',
-      svgAsset: 'assets/images/youtube.svg',
-    ),
-    HeardOption(
-      label: 'Friends & Family',
-      icon: Icons.people_alt_rounded,
-    ),
-    HeardOption(
-      label: 'Other',
-      icon: Icons.more_horiz_rounded,
-    ),
+    HeardOption(label: 'TikTok', svgAsset: 'assets/images/tiktok.svg'),
+    HeardOption(label: 'Instagram', svgAsset: 'assets/images/instagram.svg'),
+    HeardOption(label: 'App Store', svgAsset: 'assets/images/appstore.svg'),
+    HeardOption(label: 'X (Twitter)', svgAsset: 'assets/images/twitter.svg'),
+    HeardOption(label: 'YouTube', svgAsset: 'assets/images/youtube.svg'),
+    HeardOption(label: 'Friends & Family', icon: Icons.people_alt_rounded),
+    HeardOption(label: 'Other', icon: Icons.more_horiz_rounded),
   ];
 
   @override
@@ -166,8 +141,9 @@ class _UserOnboardingFlowScreenState extends State<UserOnboardingFlowScreen> {
     setState(() => _isRequestingLocation = true);
 
     try {
-      final isTesting =
-          WidgetsBinding.instance.runtimeType.toString().contains('Test');
+      final isTesting = WidgetsBinding.instance.runtimeType.toString().contains(
+        'Test',
+      );
 
       if (!isTesting) {
         LocationPermission permission = await Geolocator.checkPermission();
@@ -554,7 +530,7 @@ class _UserOnboardingFlowScreenState extends State<UserOnboardingFlowScreen> {
           cursorWidth: 2.5,
           decoration: InputDecoration(
             border: InputBorder.none,
-            hintText: 'kannapi',
+            hintText: 'Justin',
             hintStyle: AppTypography.base.copyWith(
               fontSize: 32,
               fontWeight: FontWeight.w800,
@@ -567,10 +543,7 @@ class _UserOnboardingFlowScreenState extends State<UserOnboardingFlowScreen> {
         const Spacer(),
 
         // Action Button
-        _buildPillButton(
-          label: 'Next',
-          onTap: _goToNextPage,
-        ),
+        _buildPillButton(label: 'Next', onTap: _goToNextPage),
       ],
     );
   }
@@ -643,10 +616,7 @@ class _UserOnboardingFlowScreenState extends State<UserOnboardingFlowScreen> {
         const SizedBox(height: 24),
 
         // Action Button
-        _buildPillButton(
-          label: 'Next',
-          onTap: _goToNextPage,
-        ),
+        _buildPillButton(label: 'Next', onTap: _goToNextPage),
 
         const Spacer(),
       ],
@@ -745,10 +715,7 @@ class _UserOnboardingFlowScreenState extends State<UserOnboardingFlowScreen> {
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [
-                      Color(0xFFFF0050),
-                      Color(0xFFE03BB8),
-                    ],
+                    colors: [Color(0xFFFF0050), Color(0xFFE03BB8)],
                   ),
                   boxShadow: [
                     BoxShadow(
@@ -976,10 +943,7 @@ class _UserOnboardingFlowScreenState extends State<UserOnboardingFlowScreen> {
         const SizedBox(height: 12),
 
         // Action Button
-        _buildPillButton(
-          label: 'Done',
-          onTap: _finishOnboarding,
-        ),
+        _buildPillButton(label: 'Done', onTap: _finishOnboarding),
       ],
     );
   }

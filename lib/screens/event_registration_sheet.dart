@@ -198,7 +198,7 @@ class _EventRegistrationSheetState extends State<EventRegistrationSheet> {
       phone: '+1 (555) 782-9901',
       passTier: widget.initialPassTier.isNotEmpty
           ? widget.initialPassTier
-          : 'VIP Access',
+          : 'Walker Pass',
       notes: 'Attendees: $_attendeeCount',
     );
 
@@ -361,7 +361,7 @@ class _EventRegistrationSheetState extends State<EventRegistrationSheet> {
           cursorWidth: 2.5,
           decoration: InputDecoration(
             border: InputBorder.none,
-            hintText: 'kannapi',
+            hintText: 'Justin',
             hintStyle: AppTypography.base.copyWith(
               fontSize: 32,
               fontWeight: FontWeight.w800,

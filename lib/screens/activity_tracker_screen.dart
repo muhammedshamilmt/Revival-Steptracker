@@ -90,9 +90,9 @@ class _ActivityTrackerScreenState extends State<ActivityTrackerScreen> {
 
   void _openPrayerWalkScreen() {
     HapticFeedback.heavyImpact();
-    Navigator.of(context).push(
-      CupertinoPageRoute(builder: (_) => const WalkHomeScreen()),
-    );
+    Navigator.of(
+      context,
+    ).push(CupertinoPageRoute(builder: (_) => const WalkHomeScreen()));
   }
 
   void _toggleTracking() {
@@ -237,7 +237,7 @@ class _ActivityTrackerScreenState extends State<ActivityTrackerScreen> {
 
                   const SizedBox(height: 12),
 
-                  // User Badge Pill: "K kannapi"
+                  // User Badge Pill: "K Justin"
                   _buildUserPill(),
 
                   const SizedBox(height: 16),
@@ -534,7 +534,7 @@ class _ActivityTrackerScreenState extends State<ActivityTrackerScreen> {
     );
   }
 
-  /// User Tag Pill ("K kannapi") - Glowing Gradient Stadium Capsule matching reference
+  /// User Tag Pill ("K Justin") - Glowing Gradient Stadium Capsule matching reference
   Widget _buildUserPill() {
     return GestureDetector(
       onTap: () => showProfileModal(context),
@@ -572,7 +572,7 @@ class _ActivityTrackerScreenState extends State<ActivityTrackerScreen> {
             ),
             const SizedBox(width: 8),
             Text(
-              'kannapi',
+              'Justin',
               style: AppTypography.base.copyWith(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,

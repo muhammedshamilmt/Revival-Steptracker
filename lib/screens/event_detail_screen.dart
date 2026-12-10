@@ -48,10 +48,10 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   ];
 
   static const List<String> _galleryPhotos = [
-    'https://images.unsplash.com/photo-1546519638-68e109498ffc?w=400&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1574629810360-7efbbe195018?w=400&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1517649763962-0c623266ddc0?w=400&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1526676037777-05a232554f77?w=400&auto=format&fit=crop&q=80',
+    'https://images.unsplash.com/photo-1552674605-db6ffd4facb5?w=400&auto=format&fit=crop&q=80',
+    'https://images.unsplash.com/photo-1476480862126-209bfaa8edc8?w=400&auto=format&fit=crop&q=80',
+    'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=400&auto=format&fit=crop&q=80',
+    'https://images.unsplash.com/photo-1486218119243-13883505764c?w=400&auto=format&fit=crop&q=80',
   ];
 
   @override
@@ -950,7 +950,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                   builder: (context) => TicketScreen(
                     event: widget.event,
                     selectedDate: widget.selectedDate,
-                    userName: 'kannapi',
+                    userName: 'Justin',
                   ),
                 ),
               );
@@ -1233,63 +1233,73 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   }
 
   String _getEventHost(int day) {
-    if (day == 14 || day == 24) return 'uix.vikram';
-    if (day == 1) return 'elena.reads';
-    if (day == 4) return 'coach.marcus';
-    if (day == 7) return 'pacer.leo';
-    if (day == 11) return 'summit.lead';
-    if (day == 18) return 'maya.flow';
-    if (day == 21) return 'track.master';
-    if (day == 26) return 'hydro.coach';
-    return 'shanti.yoga';
+    if (day == 14 || day == 24) return 'revival.lead';
+    if (day == 1) return 'stride.arjun';
+    if (day == 4) return 'pacer.meera';
+    if (day == 7) return 'walk.leo';
+    if (day == 11) return 'trail.kiran';
+    if (day == 18) return 'steps.maya';
+    if (day == 21) return 'cadence.dev';
+    if (day == 26) return 'park.captain';
+    return 'sunset.noah';
   }
 
   _EventAboutDetails _getEventAboutDetails(int day, String title) {
     final cleanTitle = title.replaceAll('\n', ' ');
 
-    if (day == 14 || cleanTitle.contains('Cycling')) {
+    if (day == 14 ||
+        day == 29 ||
+        cleanTitle.contains('Coverage') ||
+        cleanTitle.contains('Gratitude')) {
       return const _EventAboutDetails(
-        emoji1: '🚴',
-        header1: 'Aero Track Cycling',
+        emoji1: '🗺️',
+        header1: 'Community Coverage Stride',
         body1:
-            'Step away from the screen and hit the open roads! Join us for a high-aerobic cycling tour where paceline draft techniques, hill climbing rhythm, and community ride safety come together. Suitable for intermediate and experienced road riders.',
-        emoji2: '⚡',
-        header2: 'Draft Drills & Elevation',
+            'Step away from screens and cover every neighborhood street together! Track live GPS paths with fellow walkers, pin prayer notes at key intersections, and expand your shared community coverage map.',
+        emoji2: '🕯️',
+        header2: 'Shared Notes & Milestones',
         body2:
-            'Stay focused and keep pedaling! The peloton will tackle a scenic 45 km loop with dedicated safety vehicles and pacing leads. Refuel with energy gels and hydration stops along the course.',
+            'Keep your walk public to contribute directly to the neighborhood coverage map, or switch to Private anytime for personal quiet reflection along the route.',
       );
-    } else if (cleanTitle.contains('Reading')) {
+    } else if (day == 11 ||
+        day == 26 ||
+        cleanTitle.contains('Trail') ||
+        cleanTitle.contains('Marathon')) {
       return const _EventAboutDetails(
-        emoji1: '📚',
-        header1: 'The Lotus Reading Guild',
+        emoji1: '🥾',
+        header1: 'Endurance Trail Steps',
         body1:
-            'Gather with fellow literature enthusiasts for an enriching chapter discussion on Kazuo Ishiguro’s Klara and the Sun. Explore key themes of memory, artificial consciousness, and human love.',
-        emoji2: '☕',
-        header2: 'Coffee & Dialogue Session',
+            'Build aerobic stamina across scenic trails and shaded park loops. Designed for steady high-step counts with hydration checkpoints and live elevation/distance tracking.',
+        emoji2: '💧',
+        header2: 'Cadence & Recovery Zones',
         body2:
-            'Bring your highlighted passages and notes! Enjoy artisanal pour-overs while connecting with insightful readers across diverse artistic disciplines.',
+            'Pace groups maintain a smooth rhythm from 10,000 to 15,000 steps. Every kilometer syncs to your RevivalStep streak and covered area summary.',
       );
-    } else if (cleanTitle.contains('Tennis')) {
+    } else if (day == 1 ||
+        day == 7 ||
+        day == 24 ||
+        cleanTitle.contains('Challenge') ||
+        cleanTitle.contains('Rally')) {
       return const _EventAboutDetails(
-        emoji1: '🎾',
-        header1: 'Sunrise Matchplay & Drills',
+        emoji1: '👟',
+        header1: '10K Step & Streak Push',
         body1:
-            'Energize your morning on center court! Focus on topspin consistency, deep baseline groundstrokes, and fast-twitch approach volleys with professional coach Marcus.',
-        emoji2: '🏆',
-        header2: 'Round-Robin Doubles',
+            'Hit your daily 10,000-step target alongside community pace leads. Smooth GPS filtering and cadence tracking keep every stride accurate from warmup to cooldown.',
+        emoji2: '🔥',
+        header2: 'Streak Lock-In Finish',
         body2:
-            'Compete in friendly, fast-paced tiebreak sets. Dunlop balls and hydration electrolyte coolers provided on court for all registered players.',
+            'Cross the finish zone to unlock completion confetti, review your full 3D covered map, and lock in another active day on your RevivalStep dashboard.',
       );
     } else {
       return const _EventAboutDetails(
-        emoji1: '🏀',
-        header1: 'Offline Community Session',
+        emoji1: '🌅',
+        header1: 'Morning Community Stride',
         body1:
-            'Step away from the screen and join the court! Participate in an exciting offline workout session where teamwork, sportsmanship, and fun come together. Whether you are a beginner or experienced, everyone is welcome to connect and play.',
-        emoji2: '📚',
-        header2: 'Class On',
+            'Join neighbors for an energizing outdoor step session where steady movement, conversation, and fresh air come together. Open to casual walkers and brisk striders alike.',
+        emoji2: '📍',
+        header2: 'Route Pins & Checkpoints',
         body2:
-            'Stay focused and keep learning! Class On is a dedicated study and training session designed to help participants improve skills, complete coursework, and build lasting athletic habits.',
+            'Tap any checkpoint along the route map to explore gathering spots, drop reflections while walking, and review your personal distance summary afterward.',
       );
     }
   }

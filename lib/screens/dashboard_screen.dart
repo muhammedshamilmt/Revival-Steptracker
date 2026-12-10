@@ -21,7 +21,7 @@ import '../widgets/flame_sparks_background.dart';
 ///   - Horizontal Daily Streak Scrubber (07 Thu ... 11 Mon active ... 15 Fri)
 ///   - Animated Circular Radial Ray Gauge with dynamic color transitions
 ///   - 14 Days / Current Streak / 13,143 Steps Today
-///   - "Great Job, kannapi! ⭐" celebration banner
+///   - "Great Job, Justin! ⭐" celebration banner
 ///   - Goals Achieved card with 6 gradient icon badges & +18.4% growth
 ///   - Streak With Friends & Daily Activity routines
 class DashboardScreen extends StatefulWidget {
@@ -1535,10 +1535,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             decoration: BoxDecoration(
               color: const Color(0xFF171822),
               borderRadius: BorderRadius.circular(30),
-              border: Border.all(
-                color: const Color(0xFF232533),
-                width: 1.0,
-              ),
+              border: Border.all(color: const Color(0xFF232533), width: 1.0),
             ),
             child: Row(
               children: [
@@ -1554,7 +1551,10 @@ class _DashboardScreenState extends State<DashboardScreen>
                 ),
                 const SizedBox(width: 8),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0xFF0E3222),
                     borderRadius: BorderRadius.circular(16),

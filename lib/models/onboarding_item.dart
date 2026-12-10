@@ -36,8 +36,8 @@ class OnboardingItem {
   static const List<OnboardingItem> heroItems = [
     OnboardingItem(
       id: 'A',
-      tag: 'just vibing & gliding ☁️',
-      // High-resolution real running photograph: friends running outdoors
+      tag: 'morning 10k step stride ☀️',
+      // High-resolution real walking/running photograph: friends striding outdoors
       imageUrl:
           'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?q=80&w=1200&auto=format&fit=crop',
       stats: [
@@ -59,8 +59,8 @@ class OnboardingItem {
     ),
     OnboardingItem(
       id: 'B',
-      tag: 'chasing the sunrise',
-      // High-resolution runner in golden hour
+      tag: 'chasing the sunrise walk',
+      // High-resolution outdoor stride in golden hour
       imageUrl:
           'https://images.unsplash.com/photo-1552674605-db6ffd4facb5?q=80&w=1200&auto=format&fit=crop',
       stats: [
@@ -80,10 +80,10 @@ class OnboardingItem {
     ),
     OnboardingItem(
       id: 'C',
-      tag: 'less running, more talking ✌️',
-      // High-resolution runners group selfie / bridge jog
+      tag: 'evening neighborhood steps ✌️',
+      // High-resolution outdoor step walk on morning path
       imageUrl:
-          'https://images.unsplash.com/photo-1502680390469-be75c86b636f?q=80&w=1200&auto=format&fit=crop',
+          'https://images.unsplash.com/photo-1476480862126-209bfaa8edc8?q=80&w=1200&auto=format&fit=crop',
       stats: [
         OnboardingStat(value: '5.21', unit: 'mins', label: 'pace'),
         OnboardingStat(value: '8.30', unit: 'km', label: 'distance'),
@@ -100,8 +100,8 @@ class OnboardingItem {
     ),
     OnboardingItem(
       id: 'D',
-      tag: 'legs tired',
-      // High-resolution trail / sunset athlete
+      tag: 'trail steps & fresh air',
+      // High-resolution trail / sunset strider
       imageUrl:
           'https://images.unsplash.com/photo-1486218119243-13883505764c?q=80&w=1200&auto=format&fit=crop',
       stats: [
@@ -128,7 +128,7 @@ class OnboardingItem {
     'https://images.unsplash.com/photo-1486218119243-13883505764c?q=80&w=600&auto=format&fit=crop',
     'https://images.unsplash.com/photo-1476480862126-209bfaa8edc8?q=80&w=600&auto=format&fit=crop',
     'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?q=80&w=600&auto=format&fit=crop',
-    'https://images.unsplash.com/photo-1502680390469-be75c86b636f?q=80&w=600&auto=format&fit=crop',
-    'https://images.unsplash.com/photo-1530549387789-4c1017266635?q=80&w=600&auto=format&fit=crop',
+    'https://images.unsplash.com/photo-1538805060514-97d9cc17730c?q=80&w=600&auto=format&fit=crop',
+    'https://images.unsplash.com/photo-1517649763962-0c623266ddc0?q=80&w=600&auto=format&fit=crop',
   ];
 }

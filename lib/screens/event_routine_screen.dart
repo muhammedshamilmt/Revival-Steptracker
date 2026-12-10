@@ -73,87 +73,89 @@ class _EventRoutineScreenState extends State<EventRoutineScreen> {
   bool _isSyncingFromRuler = false;
   bool _isSyncingFromCards = false;
 
-  /// 10 Event Cards across days with alternating tilt angles (right, left, right, left...)
+  /// 10 Step Tracker & Community Walk Event Cards across days with alternating tilt angles
   static const List<EventCardItem> _eventCards = [
     EventCardItem(
       day: 1,
-      title: 'The Lotus\nReading Club',
-      subtitle: "This month's pick: Klara and the Sun\nby Kazuo Ishiguro",
-      buttonText: 'Join the club',
+      title: 'Sunrise Harbor\n10K Step Walk',
+      subtitle: '6.5 km waterfront promenade stride\nwith community pace leads',
+      buttonText: 'Join step walk',
       imageAsset: 'assets/images/cards/image-.png',
       tiltAngle: 0.035, // ~ +2.0°
     ),
     EventCardItem(
       day: 4,
-      title: 'Sunrise\nTennis Open',
-      subtitle: 'Center court matchplay & rally drills\nwith coach Marcus',
-      buttonText: 'Book court',
+      title: 'Panampilly\nMorning Stride',
+      subtitle: '5,000-step neighborhood loop &\nactive cadence warmup',
+      buttonText: 'Join stride',
       imageAsset: 'assets/images/cards/image-2.png',
       tiltAngle: -0.038, // ~ -2.2°
     ),
     EventCardItem(
       day: 7,
-      title: 'Metabolic\nEndurance 5K',
-      subtitle: 'Fast-tempo riverfront morning run\nwith sub-20 pacers',
-      buttonText: 'Register run',
-      imageAsset: 'assets/images/cards/image-.png',
+      title: 'Marine Drive\nPace Challenge',
+      subtitle:
+          'Fast-cadence 8,000-step sunset walk\nalong the coastal walkway',
+      buttonText: 'Start challenge',
+      imageAsset: 'assets/images/cards/step_night.png',
       tiltAngle: 0.032, // ~ +1.8°
     ),
     EventCardItem(
       day: 11,
-      title: 'Alpine Trail\nUltra Hike',
-      subtitle: 'Vertical ascent: 1,200m elevation push\nthrough pine ridge',
-      buttonText: 'Join expedition',
-      imageAsset: 'assets/images/cards/image-2.png',
+      title: 'Highland Ridge\nTrail Steps',
+      subtitle: '12,000-step elevation trail walk\nthrough misty tea ridges',
+      buttonText: 'Join trail walk',
+      imageAsset: 'assets/images/cards/step_trail.png',
       tiltAngle: -0.036, // ~ -2.1°
     ),
     EventCardItem(
       day: 14,
-      title: 'Aero Track\nCycling Tour',
-      subtitle: '45 km paceline draft & hill climbs\nwith peloton safety leads',
-      buttonText: 'Reserve peloton',
+      title: 'Revival City\nCoverage Walk',
+      subtitle: 'Map every block together on a\n5.2 km community prayer stride',
+      buttonText: 'Join coverage',
       imageAsset: 'assets/images/cards/image-.png',
       tiltAngle: 0.040, // ~ +2.3°
     ),
     EventCardItem(
       day: 18,
-      title: 'Zen Core\nPilates Flow',
+      title: 'Mindful Cadence\nRecovery Walk',
       subtitle:
-          'Reformer precision: Spine posture &\ndeep core stabilizer control',
-      buttonText: 'Book reformer',
+          '4,500-step breath-synced evening walk\nfor active streak recovery',
+      buttonText: 'Join walk',
       imageAsset: 'assets/images/cards/image-2.png',
       tiltAngle: -0.034, // ~ -1.9°
     ),
     EventCardItem(
       day: 21,
-      title: 'Nightfall\nSprint Session',
-      subtitle: 'Interval sprint drills on tartan track\nunder floodlights',
-      buttonText: 'RSVP track',
-      imageAsset: 'assets/images/cards/image-.png',
+      title: 'Nightlight\nCity Step Club',
+      subtitle: '7,500-step twilight urban loop\nwith live GPS milestone pins',
+      buttonText: 'RSVP walk',
+      imageAsset: 'assets/images/cards/step_night.png',
       tiltAngle: 0.036, // ~ +2.1°
     ),
     EventCardItem(
       day: 24,
-      title: 'Pulse Beat\nBoxing Club',
-      subtitle: 'Heavy bag combos, agile footwork &\ncore power conditioning',
-      buttonText: 'Join session',
-      imageAsset: 'assets/images/cards/image-2.png',
+      title: 'Town Square\nStreak Rally',
+      subtitle: 'Group 10,000-step milestone push\nto lock in weekly streaks',
+      buttonText: 'Join rally',
+      imageAsset: 'assets/images/cards/image-.png',
       tiltAngle: -0.038, // ~ -2.2°
     ),
     EventCardItem(
       day: 26,
-      title: 'Hydro Peak\nSwim Series',
+      title: 'Greenway Park\nStep Marathon',
       subtitle:
-          'Freestyle stroke mechanics & high-aerobic\nlap intervals in olympic pool',
-      buttonText: 'Claim lane',
-      imageAsset: 'assets/images/cards/image-.png',
+          '15,000-step endurance park circuit\nwith hydration checkpoints',
+      buttonText: 'Claim spot',
+      imageAsset: 'assets/images/cards/step_trail.png',
       tiltAngle: 0.032, // ~ +1.8°
     ),
     EventCardItem(
       day: 29,
-      title: 'Twilight\nYoga Sanctuary',
-      subtitle: 'Sunset vinyasa flow & sound bath\nmeditation to restore mind',
-      buttonText: 'Reserve mat',
+      title: 'Golden Hour\nGratitude Walk',
+      subtitle:
+          'Sunset reflection walk with shared\nroute notes & community pins',
+      buttonText: 'Reserve spot',
       imageAsset: 'assets/images/cards/image-2.png',
       tiltAngle: -0.035, // ~ -2.0°
     ),
@@ -204,6 +206,14 @@ class _EventRoutineScreenState extends State<EventRoutineScreen> {
     // Warm image cache to eliminate any first-open asset decoding delays
     precacheImage(const AssetImage('assets/images/cards/image-.png'), context);
     precacheImage(const AssetImage('assets/images/cards/image-2.png'), context);
+    precacheImage(
+      const AssetImage('assets/images/cards/step_trail.png'),
+      context,
+    );
+    precacheImage(
+      const AssetImage('assets/images/cards/step_night.png'),
+      context,
+    );
   }
 
   @override

@@ -44,7 +44,7 @@ class ProfileModalSheet extends StatefulWidget {
 }
 
 class _ProfileModalSheetState extends State<ProfileModalSheet> {
-  String _vibeName = 'kannapi';
+  String _vibeName = 'Justin';
   String _age = '25';
 
   String get _inviteLink => 'inviteeveryday....&user=$_vibeName';
@@ -405,7 +405,7 @@ class _ProfileModalSheetState extends State<ProfileModalSheet> {
 
                   const SizedBox(height: 6),
 
-                  // 3. Invite Link & Copy Button: "inviteeveryday....&user=kannapi [copy]"
+                  // 3. Invite Link & Copy Button: "inviteeveryday....&user=Justin [copy]"
                   _buildInviteLinkRow(),
 
                   const SizedBox(height: 34),
@@ -931,10 +931,7 @@ Widget _buildModalScaffold({
                           ],
                         ),
                         child: const Center(
-                          child: BoldCloseIcon(
-                            size: 16,
-                            strokeWidth: 2.8,
-                          ),
+                          child: BoldCloseIcon(size: 16, strokeWidth: 2.8),
                         ),
                       ),
                     ),
@@ -1040,7 +1037,7 @@ class _PickVibeNameModalSheetState extends State<PickVibeNameModalSheet> {
                 cursorWidth: 2.5,
                 decoration: InputDecoration(
                   border: InputBorder.none,
-                  hintText: 'kannapi',
+                  hintText: 'Justin',
                   hintStyle: AppTypography.base.copyWith(
                     fontSize: 32,
                     fontWeight: FontWeight.w800,

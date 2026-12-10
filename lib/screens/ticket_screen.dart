@@ -31,7 +31,7 @@ class TicketScreen extends StatefulWidget {
     super.key,
     required this.event,
     required this.selectedDate,
-    this.userName = 'kannapi',
+    this.userName = 'Justin',
   });
 
   @override
@@ -42,7 +42,7 @@ class _TicketScreenState extends State<TicketScreen> {
   final GlobalKey _ticketCardKey = GlobalKey();
 
   late String _attendeeName;
-  String _passTier = 'VIP Access';
+  String _passTier = 'Walker Pass';
   bool _showQrCode = false;
   bool _isRegistered = false;
 
@@ -60,40 +60,47 @@ class _TicketScreenState extends State<TicketScreen> {
       selectedDate: widget.selectedDate,
       currentName: _attendeeName,
       currentPassTier: _passTier,
-      onComplete: ({
-        required String fullName,
-        required String email,
-        required String phone,
-        required String passTier,
-        required String notes,
-      }) {
-        setState(() {
-          _attendeeName = fullName;
-          _passTier = passTier;
-          _isRegistered = true;
-        });
+      onComplete:
+          ({
+            required String fullName,
+            required String email,
+            required String phone,
+            required String passTier,
+            required String notes,
+          }) {
+            setState(() {
+              _attendeeName = fullName;
+              _passTier = passTier;
+              _isRegistered = true;
+            });
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                const Icon(CupertinoIcons.checkmark_seal_fill, color: Color(0xFF10B981), size: 20),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Ticket updated for $fullName ($passTier)',
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Row(
+                  children: [
+                    const Icon(
+                      CupertinoIcons.checkmark_seal_fill,
+                      color: Color(0xFF10B981),
+                      size: 20,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Ticket updated for $fullName ($passTier)',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-            duration: const Duration(seconds: 3),
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            backgroundColor: const Color(0xFF1E202B),
-          ),
-        );
-      },
+                duration: const Duration(seconds: 3),
+                behavior: SnackBarBehavior.floating,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                backgroundColor: const Color(0xFF1E202B),
+              ),
+            );
+          },
     );
   }
 
@@ -105,7 +112,11 @@ class _TicketScreenState extends State<TicketScreen> {
       SnackBar(
         content: const Row(
           children: [
-            Icon(CupertinoIcons.check_mark_circled_solid, color: Color(0xFF10B981), size: 20),
+            Icon(
+              CupertinoIcons.check_mark_circled_solid,
+              color: Color(0xFF10B981),
+              size: 20,
+            ),
             SizedBox(width: 10),
             Expanded(
               child: Text(
@@ -124,11 +135,16 @@ class _TicketScreenState extends State<TicketScreen> {
 
     // Capture render buffer asynchronously for gallery/export
     try {
-      final boundary = _ticketCardKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+      final boundary =
+          _ticketCardKey.currentContext?.findRenderObject()
+              as RenderRepaintBoundary?;
       if (boundary != null && !boundary.debugNeedsPaint) {
-        boundary.toImage(pixelRatio: 3.0).then((image) {
-          image.toByteData(format: ui.ImageByteFormat.png);
-        }).catchError((_) {});
+        boundary
+            .toImage(pixelRatio: 3.0)
+            .then((image) {
+              image.toByteData(format: ui.ImageByteFormat.png);
+            })
+            .catchError((_) {});
       }
     } catch (_) {
       // Handled cleanly
@@ -143,9 +159,7 @@ class _TicketScreenState extends State<TicketScreen> {
       backgroundColor: Colors.black,
       body: Container(
         // Main Red to Black Brand Gradient matching walk_view.dart
-        decoration: const BoxDecoration(
-          gradient: AppColors.redToBlackGradient,
-        ),
+        decoration: const BoxDecoration(gradient: AppColors.redToBlackGradient),
         child: SafeArea(
           bottom: false,
           child: Column(
@@ -215,7 +229,9 @@ class _TicketScreenState extends State<TicketScreen> {
               HapticFeedback.lightImpact();
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: Text('Sharing ticket for "${widget.event.title.replaceAll('\n', ' ')}"...'),
+                  content: Text(
+                    'Sharing ticket for "${widget.event.title.replaceAll('\n', ' ')}"...',
+                  ),
                   duration: const Duration(seconds: 2),
                   behavior: SnackBarBehavior.floating,
                   shape: RoundedRectangleBorder(
@@ -264,10 +280,21 @@ class _TicketScreenState extends State<TicketScreen> {
     final cardWidth = (screenWidth - 40).clamp(310.0, 360.0);
     final date = widget.selectedDate;
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
-    final formattedDate = '${months[date.month - 1]} ${widget.event.day}, ${date.year}';
+    final formattedDate =
+        '${months[date.month - 1]} ${widget.event.day}, ${date.year}';
     final formattedTime = _getEventTime(widget.event.day);
     final locationName = _getLocationName(widget.event.day);
 
@@ -305,7 +332,10 @@ class _TicketScreenState extends State<TicketScreen> {
                       errorBuilder: (context, error, stackTrace) => Container(
                         color: const Color(0xFF1E1F28),
                         child: const Center(
-                          child: Icon(Icons.broken_image, color: Colors.white38),
+                          child: Icon(
+                            Icons.broken_image,
+                            color: Colors.white38,
+                          ),
                         ),
                       ),
                     ),
@@ -346,19 +376,30 @@ class _TicketScreenState extends State<TicketScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _buildDetailItem('Date', formattedDate),
-                    _buildDetailItem('Time', formattedTime, crossAxisAlignment: CrossAxisAlignment.end),
+                    _buildDetailItem(
+                      'Time',
+                      formattedTime,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                    ),
                   ],
                 ),
 
                 const SizedBox(height: 16),
 
-                // Row 2: Location & Seat
+                // Row 2: Location & Step Goal
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildDetailItem('Location', locationName),
-                    _buildDetailItem('Seat', 'No seat', crossAxisAlignment: CrossAxisAlignment.end),
+                    Expanded(child: _buildDetailItem('Location', locationName)),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _buildDetailItem(
+                        'Step Goal',
+                        '10,000 Steps',
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                      ),
+                    ),
                   ],
                 ),
 
@@ -408,7 +449,11 @@ class _TicketScreenState extends State<TicketScreen> {
                       ],
                     ),
 
-                    _buildDetailItem('Pass Tier', _passTier, crossAxisAlignment: CrossAxisAlignment.end),
+                    _buildDetailItem(
+                      'Pass Tier',
+                      _passTier,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                    ),
                   ],
                 ),
               ],
@@ -467,7 +512,9 @@ class _TicketScreenState extends State<TicketScreen> {
 
                   const SizedBox(height: 8),
                   Text(
-                    _showQrCode ? 'Tap to switch to Barcode' : 'Tap to switch to QR Code',
+                    _showQrCode
+                        ? 'Tap to switch to Barcode'
+                        : 'Tap to switch to QR Code',
                     style: TextStyle(
                       color: Colors.black.withValues(alpha: 0.38),
                       fontSize: 10.5,
@@ -503,6 +550,8 @@ class _TicketScreenState extends State<TicketScreen> {
         const SizedBox(height: 4),
         Text(
           value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: const TextStyle(
             color: Colors.black,
             fontSize: 14.5,
@@ -563,11 +612,56 @@ class _TicketScreenState extends State<TicketScreen> {
   /// High-density realistic vertical barcode
   Widget _buildRealisticBarcode() {
     const barWidths = [
-      2.5, 1.2, 3.5, 1.0, 4.0, 1.5, 2.0, 1.0, 3.0, 1.5,
-      4.5, 1.0, 2.0, 3.5, 1.2, 2.5, 1.0, 4.0, 1.5, 3.0,
-      1.0, 2.0, 4.5, 1.2, 3.0, 1.5, 2.0, 3.5, 1.0, 4.0,
-      1.5, 2.5, 1.0, 3.5, 1.2, 4.0, 1.5, 2.0, 1.0, 3.0,
-      4.5, 1.2, 2.5, 1.0, 3.5, 1.5, 2.0, 4.0, 1.0, 2.5,
+      2.5,
+      1.2,
+      3.5,
+      1.0,
+      4.0,
+      1.5,
+      2.0,
+      1.0,
+      3.0,
+      1.5,
+      4.5,
+      1.0,
+      2.0,
+      3.5,
+      1.2,
+      2.5,
+      1.0,
+      4.0,
+      1.5,
+      3.0,
+      1.0,
+      2.0,
+      4.5,
+      1.2,
+      3.0,
+      1.5,
+      2.0,
+      3.5,
+      1.0,
+      4.0,
+      1.5,
+      2.5,
+      1.0,
+      3.5,
+      1.2,
+      4.0,
+      1.5,
+      2.0,
+      1.0,
+      3.0,
+      4.5,
+      1.2,
+      2.5,
+      1.0,
+      3.5,
+      1.5,
+      2.0,
+      4.0,
+      1.0,
+      2.5,
     ];
 
     return SizedBox(
@@ -600,7 +694,10 @@ class _TicketScreenState extends State<TicketScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.black.withValues(alpha: 0.12), width: 1.5),
+        border: Border.all(
+          color: Colors.black.withValues(alpha: 0.12),
+          width: 1.5,
+        ),
       ),
       child: Center(
         child: Column(
@@ -652,9 +749,7 @@ class _TicketScreenState extends State<TicketScreen> {
                   ),
                 ],
               ),
-              child: const Center(
-                child: BoldDownloadIcon(size: 20),
-              ),
+              child: const Center(child: BoldDownloadIcon(size: 20)),
             ),
           ),
 
@@ -756,9 +851,9 @@ class _TicketScreenState extends State<TicketScreen> {
   }
 
   String _getLocationName(int day) {
-    if (day == 14 || day == 24) return 'Riverfront Park';
+    if (day == 14 || day == 24) return 'Munnar Town Square';
     if (day == 1 || day == 7) return 'Marine Promenade';
-    if (day == 4 || day == 26) return 'Olympic Center';
+    if (day == 4 || day == 26) return 'Panampilly Park';
     return 'Highland Ridge';
   }
 }
@@ -777,11 +872,7 @@ class _DashedLinePainter extends CustomPainter {
     double startX = 0;
 
     while (startX < size.width) {
-      canvas.drawLine(
-        Offset(startX, 0),
-        Offset(startX + dashWidth, 0),
-        paint,
-      );
+      canvas.drawLine(Offset(startX, 0), Offset(startX + dashWidth, 0), paint);
       startX += dashWidth + dashSpace;
     }
   }

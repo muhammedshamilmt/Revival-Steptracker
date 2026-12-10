@@ -499,9 +499,9 @@ void main() {
       (WidgetTester tester) async {
         const event = EventCardItem(
           day: 4,
-          title: 'Sunrise\nTennis Open',
-          subtitle: 'Center court matchplay & rally drills\nwith coach Marcus',
-          buttonText: 'Book court',
+          title: 'Panampilly\nMorning Stride',
+          subtitle: '5,000-step neighborhood loop &\nactive cadence warmup',
+          buttonText: 'Join stride',
           imageAsset: 'assets/images/cards/image-2.png',
           tiltAngle: -0.038,
         );

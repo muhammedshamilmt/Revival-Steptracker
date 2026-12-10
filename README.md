@@ -119,7 +119,7 @@ revivalstep-tracker/
 
 ### 5. Event & Routine Deck, Event Coverage Maps & Ticketing
 * **Files**: `lib/screens/event_routine_screen.dart`, `lib/screens/event_detail_screen.dart`, `lib/screens/ticket_screen.dart`, `lib/screens/event_registration_sheet.dart`
-* **Routine Deck & Ruler**: Horizontal magnetic month picker, tilted event cards (`The Lotus`, `Sunrise Tennis`, `Hydro Peak`, etc.), and 31-day minor-tick timeline ruler.
+* **Routine Deck & Ruler**: Horizontal magnetic month picker, tilted event cards (`Sunrise Harbor 10K`, `Panampilly Morning Stride`, `Greenway Park Step Marathon`, etc.), and 31-day minor-tick timeline ruler.
 * **Event Covered Area Map**: Tapping anywhere on the Location card in `EventDetailScreen` (thumbnail, address, `"Get Direction"`, or globe button) opens `CoverageMapModal` showing the event's covered area paths, nearby saved **community** walks (never private walks), and route checkpoints.
 * **Tickets & 3-Step Registration**: Scalloped boarding pass with QR/barcode toggle, image export, and 3-step registration sheet.
 

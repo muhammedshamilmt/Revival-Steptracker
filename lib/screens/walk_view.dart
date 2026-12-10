@@ -93,9 +93,9 @@ class _WalkViewState extends State<WalkView> {
 
   void _openPrayerWalkScreen() {
     HapticFeedback.heavyImpact();
-    Navigator.of(context).push(
-      CupertinoPageRoute(builder: (_) => const WalkHomeScreen()),
-    );
+    Navigator.of(
+      context,
+    ).push(CupertinoPageRoute(builder: (_) => const WalkHomeScreen()));
   }
 
   String _formatMovingTime() {
@@ -217,7 +217,7 @@ class _WalkViewState extends State<WalkView> {
 
             const SizedBox(height: 16),
 
-            // User Badge Pill: "K kannapi"
+            // User Badge Pill: "K Justin"
             _buildUserPill(),
 
             const SizedBox(height: 22),
@@ -530,7 +530,7 @@ class _WalkViewState extends State<WalkView> {
             ),
             const SizedBox(width: 8),
             Text(
-              'kannapi',
+              'Justin',
               style: AppTypography.base.copyWith(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,

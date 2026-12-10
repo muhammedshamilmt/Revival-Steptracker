@@ -125,7 +125,7 @@ void main() {
       expect(find.text("0'00\""), findsOneWidget);
       expect(find.text('moving time'), findsOneWidget);
       expect(find.text('0m 00s'), findsOneWidget);
-      expect(find.text('kannapi'), findsOneWidget);
+      expect(find.text('Justin'), findsOneWidget);
 
       // Verify Action Controls (Add button) and NO menubar
       expect(find.byIcon(Icons.add_rounded), findsOneWidget);
@@ -149,12 +149,12 @@ void main() {
       // Verify tracking in progress on main tracker card
       expect(find.text('Tracking in progress...'), findsOneWidget);
 
-      // Tap "kannapi" pill to open the 95% Profile Modal Sheet coming from the bottom
-      await tester.tap(find.text('kannapi'));
+      // Tap "Justin" pill to open the 95% Profile Modal Sheet coming from the bottom
+      await tester.tap(find.text('Justin'));
       await tester.pumpAndSettle();
 
       // Verify 95% Profile Modal Sheet content matching the screenshot
-      expect(find.text('inviteeveryday....&user=kannapi'), findsOneWidget);
+      expect(find.text('inviteeveryday....&user=Justin'), findsOneWidget);
       expect(find.text('Age'), findsOneWidget);
       expect(find.text('25'), findsOneWidget);
       expect(find.text('Vibe name'), findsOneWidget);
@@ -286,8 +286,8 @@ void main() {
       // Verify EventRoutineScreen is displayed
       expect(find.byType(EventRoutineScreen), findsOneWidget);
       expect(find.text('February'), findsOneWidget);
-      expect(find.textContaining('The Lotus'), findsOneWidget);
-      expect(find.text('Join the club'), findsOneWidget);
+      expect(find.textContaining('Sunrise Harbor'), findsOneWidget);
+      expect(find.text('Join step walk'), findsOneWidget);
       expect(find.text('Today'), findsOneWidget);
 
       // Tap the right arrow in the date navigation row to advance day
@@ -364,8 +364,8 @@ void main() {
 
       // Verify initial routine screen elements
       expect(find.text('February'), findsOneWidget);
-      expect(find.textContaining('The Lotus'), findsOneWidget);
-      expect(find.text('Join the club'), findsOneWidget);
+      expect(find.textContaining('Sunrise Harbor'), findsOneWidget);
+      expect(find.text('Join step walk'), findsOneWidget);
 
       // Verify Date Navigation and Timeline Scrubber
       expect(find.text('Today'), findsOneWidget);
@@ -381,7 +381,7 @@ void main() {
       expect(find.text('Today'), findsOneWidget);
 
       // Tap on the active day 26 event card to navigate to EventDetailScreen
-      await tester.tap(find.textContaining('Hydro Peak'));
+      await tester.tap(find.textContaining('Greenway Park'));
       await tester.pumpAndSettle();
 
       // Verify EventDetailScreen elements matching reference design
@@ -400,7 +400,7 @@ void main() {
       // Verify TicketScreen elements matching reference design
       expect(find.byType(TicketScreen), findsOneWidget);
       expect(find.text('Ticket'), findsOneWidget);
-      expect(find.text('kannapi'), findsOneWidget);
+      expect(find.text('Justin'), findsOneWidget);
       expect(find.textContaining('Register Event'), findsOneWidget);
 
       // Scroll down to reveal the bottom action controls in the 800x600 test viewport
@@ -485,9 +485,15 @@ void main() {
     'RunningStartScreen loads GoogleMapsConfig, custom dark dusk style, and handles live tracking controls',
     (WidgetTester tester) async {
       // 1. Verify GoogleMapsConfig exposes dark dusk JSON style and valid defaults
-      expect(GoogleMapsConfig.darkDuskMapStyle, contains('"elementType": "geometry"'));
+      expect(
+        GoogleMapsConfig.darkDuskMapStyle,
+        contains('"elementType": "geometry"'),
+      );
       expect(GoogleMapsConfig.darkDuskMapStyle, contains('#111827'));
-      expect(GoogleMapsConfig.navigationZoom, greaterThan(GoogleMapsConfig.overviewZoom));
+      expect(
+        GoogleMapsConfig.navigationZoom,
+        greaterThan(GoogleMapsConfig.overviewZoom),
+      );
 
       // 2. Pump RunningStartScreen
       await tester.pumpWidget(const MaterialApp(home: RunningStartScreen()));
